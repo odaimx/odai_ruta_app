@@ -27,6 +27,7 @@ const partesBajada = [
   'visita_lista',
   'facturas',
   'motivos',
+  'rutas',
   'frases',
   'marcas',
 ];
@@ -319,6 +320,24 @@ class Motor extends ChangeNotifier {
       unawaited(sincronizar());
     }
     return uuid;
+  }
+
+  /// Sale hoy con otra de sus rutas (una ruta es una salida). Necesita señal: Odoo suelta la jornada preparada y
+  /// abre la de [rutaId]. Devuelve el mensaje para el vendedor; si Odoo no la acepta, lanza [ApiError].
+  Future<String> salirConRuta(int rutaId) async {
+    final uuid = await registrar('abrir', {'ruta_id': rutaId});
+    await sincronizar();
+    final op = await cola!.buscar(uuid);
+    switch (op?.estado) {
+      case EstadoCola.hecho:
+        return '${op!.resultado?['mensaje'] ?? 'Listo.'}';
+      case EstadoCola.rechazado:
+      case EstadoCola.error:
+        await cola!.marcarVista(uuid);
+        throw ApiError('datos', op!.mensaje ?? 'Odoo no aceptó el cambio de ruta.');
+      default:
+        return 'Sin señal: el cambio de ruta se hará en cuanto haya señal. Mientras, siga con la ruta que tiene.';
+    }
   }
 
   // ---------------------------------------------------------------- ubicación

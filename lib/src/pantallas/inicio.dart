@@ -37,6 +37,7 @@ class PantallaInicio extends StatefulWidget {
 
 class _PantallaInicioState extends State<PantallaInicio> {
   List<Map> _jornadas = const [];
+  List<Map> _rutas = const [];
   List<Operacion> _porRevisar = const [];
   Ruta? _ruta;
 
@@ -55,12 +56,14 @@ class _PantallaInicioState extends State<PantallaInicio> {
 
   Future<void> _cargar() async {
     final jornadas = ((await widget.motor.dato('jornadas')) as List?)?.whereType<Map>().toList() ?? const [];
+    final rutas = ((await widget.motor.dato('rutas')) as List?)?.whereType<Map>().toList() ?? const [];
     final revisar = await widget.motor.cola?.porRevisar() ?? const <Operacion>[];
     final ruta = await Ruta.cargar(widget.motor);
     if (mounted) {
       setState(() {
         _ruta = ruta;
         _jornadas = jornadas;
+        _rutas = rutas;
         _porRevisar = revisar;
       });
     }
@@ -122,6 +125,9 @@ class _PantallaInicioState extends State<PantallaInicio> {
                         'sin aparecer, pida al supervisor que revise su ruta.'),
                   ),
                 for (final datos in _jornadas) _TarjetaJornada(motor: motor, datos: datos, ruta: ruta),
+                if (_rutas.length > 1)
+                  _TarjetaOtraRuta(motor: motor, rutas: _rutas, actual: (principal?['jornada'] as Map?)?['ruta'],
+                      alCambiar: _cargar),
                 if (ruta != null && principalId is int) _Tablero(ruta: ruta, jornadaId: principalId),
               ],
             ),
@@ -464,4 +470,60 @@ class _TarjetaJornada extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// El vendedor con varias rutas (una ruta es una salida) elige con cuál sale hoy. Odoo le prepara la siguiente al
+/// cerrar; aquí puede cambiarla. Necesita señal.
+class _TarjetaOtraRuta extends StatelessWidget {
+  const _TarjetaOtraRuta({required this.motor, required this.rutas, required this.actual, required this.alCambiar});
+
+  final Motor motor;
+  final List<Map> rutas;
+  final Object? actual;
+  final VoidCallback alCambiar;
+
+  Future<void> _elegir(BuildContext context) async {
+    final elegida = await showModalBottomSheet<Map>(
+      context: context,
+      builder: (contexto) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          const ListTile(title: Text('¿Con qué ruta sale hoy?', style: TextStyle(fontWeight: FontWeight.w700))),
+          for (final r in rutas)
+            ListTile(
+              key: ValueKey('ruta_${r['id']}'),
+              leading: Icon(r['name'] == actual ? Icons.radio_button_checked : Icons.radio_button_off,
+                  color: moradoOscuro),
+              title: Text('${r['name']}'),
+              subtitle: '${r['dias'] ?? ''}'.isEmpty ? null : Text('${r['dias']}'),
+              onTap: () => Navigator.pop(contexto, r),
+            ),
+        ]),
+      ),
+    );
+    if (elegida == null || elegida['name'] == actual || !context.mounted) return;
+    final mensajero = ScaffoldMessenger.of(context);
+    try {
+      final mensaje = await motor.salirConRuta(elegida['id'] as int);
+      mensajero.showSnackBar(SnackBar(content: Text(mensaje)));
+    } on ApiError catch (e) {
+      mensajero.showSnackBar(SnackBar(content: Text(e.mensaje)));
+    }
+    alCambiar();
+  }
+
+  @override
+  Widget build(BuildContext context) => TarjetaOdai(
+        onTap: () => _elegir(context),
+        child: Row(key: const ValueKey('otra_ruta'), children: [
+          const SizedBox(width: 44, child: Icon(Icons.alt_route, size: 30, color: moradoOscuro)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Salir con otra ruta', style: Theme.of(context).textTheme.titleMedium),
+              Text('Tiene ${rutas.length} rutas. Necesita señal.', style: Theme.of(context).textTheme.bodyMedium),
+            ]),
+          ),
+          const Icon(Icons.keyboard_double_arrow_right, size: 30, color: Color(0xFF111111)),
+        ]),
+      );
 }
