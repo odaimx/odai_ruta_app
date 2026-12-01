@@ -5,11 +5,11 @@ App Flutter de venta en ruta para Odoo (`lat.odai.ruta`). Habla con el módulo *
 
 ## Versiones publicadas
 
-Los APK firmados están en **Releases** (no en el código):
+Los APK firmados están en la carpeta `apk/`, con su huella SHA-256 al lado:
 
 | Versión | Fecha | Notas |
 |---|---|---|
-| 1.0.22 | 2026-11-30 | APK de producción entregado por Odai. |
+| 1.0.22 | 2026-11-30 | `apk/odai-ruta-1.0.22.apk`, APK de producción. |
 
 Para instalar en los celulares: Venta en ruta › Celulares › Versiones de la app › subir el APK (siempre firmado con la
 misma llave, o Android no deja instalarlo encima).
