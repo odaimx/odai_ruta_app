@@ -48,3 +48,14 @@ Para firmar como entrega, agregue los secretos `ANDROID_KEYSTORE_BASE64`, `ANDRO
 
 En local: `flutter pub get`, `flutter test`, `flutter build apk --release`. En modo depuración se permite
 `http://`; el APK de entrega exige `https://`.
+
+## Versiones publicadas
+
+Los APK firmados están en la carpeta `apk/`, con su huella SHA-256 al lado:
+
+| Versión | Fecha | Notas |
+|---|---|---|
+| 1.0.22 | 2026-11-30 | `apk/odai-ruta-1.0.22.apk`, APK de producción. |
+
+Para instalar en los celulares: Venta en ruta › Celulares › Versiones de la app › subir el APK (siempre firmado con la
+misma llave, o Android no deja instalarlo encima).
