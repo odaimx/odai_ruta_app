@@ -55,7 +55,8 @@ Los APK firmados están en la carpeta `apk/`, con su huella SHA-256 al lado:
 
 | Versión | Fecha | Notas |
 |---|---|---|
-| 1.0.23 | (por compilar) | Salir con otra ruta desde el inicio (vendedor con varias rutas; necesita Venta en ruta 20.0.1.7.0). |
+| 1.0.24 | (por compilar) | Pantalla del PIN: menú para ver citas bíblicas, proverbios, frases o todas (una nueva en cada entrada) y más espacio para el texto; listas de sabor/tamaño del pedido ya no se ven cortadas. |
+| 1.0.23 | 2026-12-01 | Salir con otra ruta desde el inicio (vendedor con varias rutas; necesita Venta en ruta 20.0.1.7.0). |
 | 1.0.22 | 2026-11-30 | `apk/odai-ruta-1.0.22.apk`, APK de producción. |
 
 Para instalar en los celulares: Venta en ruta › Celulares › Versiones de la app › subir el APK (siempre firmado con la
