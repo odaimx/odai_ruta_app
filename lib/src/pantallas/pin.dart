@@ -67,7 +67,8 @@ class _PantallaPinState extends State<PantallaPin> {
         (widget.motor.pinTemporal ? 'Ya llegó su PIN temporal. Escríbalo.' : 'Conectado. Aún no hay PIN nuevo.'));
   }
 
-  ({String texto, String autor})? _frase;
+  ({String texto, String autor, String tipo})? _frase;
+  String _tipoFrase = 'todas';
 
   @override
   void initState() {
@@ -86,20 +87,27 @@ class _PantallaPinState extends State<PantallaPin> {
 
   Future<void> _buscarFrase() async {
     if (_frase != null) return;
+    final tipo = await widget.motor.tipoFrase();
     final f = await widget.motor.fraseAlAzar();
-    if (mounted && f != null && _frase == null) setState(() => _frase = f);
+    if (mounted && f != null && _frase == null) {
+      setState(() {
+        _frase = f;
+        _tipoFrase = tipo;
+      });
+    }
   }
 
-  /// Otra frase, distinta de la que se ve (si hay más de una).
+  /// Otra, distinta de la que se ve (la última nunca se repite).
   Future<void> _siguienteFrase() async {
-    for (var intento = 0; intento < 5; intento++) {
-      final f = await widget.motor.fraseAlAzar();
-      if (f == null) return;
-      if (f.texto != _frase?.texto || intento == 4) {
-        if (mounted) setState(() => _frase = f);
-        return;
-      }
-    }
+    final f = await widget.motor.fraseAlAzar();
+    if (mounted && f != null) setState(() => _frase = f);
+  }
+
+  /// Qué quiere ver: citas bíblicas, proverbios, frases o todas. Se guarda en el celular.
+  Future<void> _elegirTipo(String tipo) async {
+    await widget.motor.elegirTipoFrase(tipo);
+    if (mounted) setState(() => _tipoFrase = tipo);
+    await _siguienteFrase();
   }
 
   Widget _teclado(ThemeData tema) {
@@ -111,9 +119,9 @@ class _PantallaPinState extends State<PantallaPin> {
       };
       return Expanded(
         child: Padding(
-          padding: const EdgeInsets.all(5),
+          padding: const EdgeInsets.all(4),
           child: SizedBox(
-            height: 58,
+            height: 52,
             child: t == 'ok'
                 ? FilledButton(
                     key: const ValueKey('tecla_ok'),
@@ -157,19 +165,49 @@ class _PantallaPinState extends State<PantallaPin> {
             key: const ValueKey('frase'),
             textAlign: TextAlign.center,
             style: tema.textTheme.titleMedium?.copyWith(fontStyle: FontStyle.italic, color: const Color(0xFF222222))),
-        const SizedBox(height: 4),
-        Row(children: [
-          IconButton(
-            key: const ValueKey('frase_siguiente'),
-            tooltip: 'Otra frase',
-            onPressed: _siguienteFrase,
-            icon: const Icon(Icons.keyboard_double_arrow_right, size: 30, color: Color(0xFF111111)),
-          ),
+        const SizedBox(height: 2),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Column(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              key: const ValueKey('frase_siguiente'),
+              tooltip: 'Otra',
+              visualDensity: VisualDensity.compact,
+              onPressed: _siguienteFrase,
+              icon: const Icon(Icons.keyboard_double_arrow_right, size: 30, color: Color(0xFF111111)),
+            ),
+            PopupMenuButton<String>(
+              key: const ValueKey('frase_tipo'),
+              tooltip: 'Qué quiere ver',
+              initialValue: _tipoFrase,
+              onSelected: _elegirTipo,
+              icon: const Icon(Icons.more_vert, size: 26, color: Color(0xFF111111)),
+              itemBuilder: (_) => [
+                for (final e in Motor.tiposFrase.entries)
+                  CheckedPopupMenuItem<String>(
+                    key: ValueKey('frase_tipo_${e.key}'),
+                    value: e.key,
+                    checked: e.key == _tipoFrase,
+                    child: Text(e.value),
+                  ),
+              ],
+            ),
+          ]),
           Expanded(
-            child: Text(f.autor,
-                key: const ValueKey('frase_autor'),
-                textAlign: TextAlign.right,
-                style: tema.textTheme.bodyMedium?.copyWith(color: moradoOscuro, fontWeight: FontWeight.w600)),
+            child: Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(f.autor,
+                    key: const ValueKey('frase_autor'),
+                    textAlign: TextAlign.right,
+                    style: tema.textTheme.bodyMedium?.copyWith(color: moradoOscuro, fontWeight: FontWeight.w600)),
+                Text(
+                  _tipoFrase == 'todas' ? f.tipo : Motor.tiposFrase[_tipoFrase]!,
+                  key: const ValueKey('frase_tipo_texto'),
+                  textAlign: TextAlign.right,
+                  style: tema.textTheme.bodySmall?.copyWith(fontSize: 10, color: const Color(0xFF8A8494)),
+                ),
+              ]),
+            ),
           ),
         ]),
       ]),
@@ -194,15 +232,16 @@ class _PantallaPinState extends State<PantallaPin> {
             child: IntrinsicHeight(
               child: Column(
                 children: [
-                  const SizedBox(height: 20),
-                  Image.asset('assets/logo.png', height: 60),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 12),
+                  Image.asset('assets/logo.png', height: 50),
+                  const SizedBox(height: 4),
                   Text('VENTA EN RUTA',
                       style: tema.textTheme.headlineSmall
                           ?.copyWith(color: azulLogo, fontWeight: FontWeight.w700, letterSpacing: 1.5)),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 10),
                   _fraseCelebre(tema),
                   const Spacer(),
+                  const SizedBox(height: 12),
                   if (motor.bloqueoPin) ...[
                     const Icon(Icons.lock, size: 64, color: moradoOdai),
                     const SizedBox(height: 12),
@@ -229,8 +268,8 @@ class _PantallaPinState extends State<PantallaPin> {
                       children: List.generate(
                         6,
                         (i) => Container(
-                          width: 26,
-                          height: 26,
+                          width: 22,
+                          height: 22,
                           margin: const EdgeInsets.symmetric(horizontal: 4),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
@@ -240,10 +279,10 @@ class _PantallaPinState extends State<PantallaPin> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Text('Escribe tu PIN', style: tema.textTheme.titleMedium),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 4),
                       child: _validando
                           ? const LinearProgressIndicator(minHeight: 8)
                           : BarraAvance(valor: _pin.length / 6, alto: 8),
@@ -261,7 +300,7 @@ class _PantallaPinState extends State<PantallaPin> {
                       ),
                     ]),
                     _teclado(tema),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 2),
                   ],
                 ],
               ),

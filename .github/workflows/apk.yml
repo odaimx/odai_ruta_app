@@ -1,7 +1,8 @@
 name: APK
 
 # Revisa, prueba y compila el APK de Android en cada cambio. El APK queda en la pestaña Actions › la corrida ›
-# Artifacts. Para firmarlo como entrega, agregue en Settings › Secrets and variables › Actions:
+# Artifacts (30 días). Al entrar a main con firma de entrega, además se publica como Release permanente
+# ("Odai Ruta <versión>", con odai-ruta-<versión>.apk), una por versión de pubspec.yaml. Para firmarlo como entrega, agregue en Settings › Secrets and variables › Actions:
 # ANDROID_KEYSTORE_BASE64 (el .jks en base64), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD.
 # Sin ellos se firma con la llave de depuración (sirve para probar, no para entregar).
 
@@ -12,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write  # solo para publicar el Release al entrar a main (paso "Publicar versión")
 
 jobs:
   apk:
@@ -88,3 +89,24 @@ jobs:
           name: odai-ruta-apk-${{ github.run_number }}
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
+
+      - name: Publicar versión
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.HAY_FIRMA == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([0-9.]+).*/\1/')
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "La versión $VERSION ya está publicada; súbale el número en pubspec.yaml para publicar otra."
+            exit 0
+          fi
+          cp build/app/outputs/flutter-apk/app-release.apk "odai-ruta-$VERSION.apk"
+          sha256sum "odai-ruta-$VERSION.apk" > "odai-ruta-$VERSION.apk.sha256"
+          NOTAS=$(awk -v v="$VERSION" -F'|' '$2 ~ " "v" " {gsub(/^ +| +$/, "", $4); print $4}' README.md)
+          gh release create "$TAG" "odai-ruta-$VERSION.apk" "odai-ruta-$VERSION.apk.sha256" \
+            --target "$GITHUB_SHA" --title "Odai Ruta $VERSION" \
+            --notes "${NOTAS:-APK firmado de entrega.}
+
+          Súbalo en Odoo: Venta en ruta › Celulares › Versiones de la app (versión $VERSION)."
+

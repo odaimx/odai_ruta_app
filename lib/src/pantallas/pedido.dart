@@ -361,6 +361,9 @@ class _PantallaPedidoState extends State<PantallaPedido> {
     Key? key,
   }) => Container(
     key: key,
+    // Alto fijo con el texto centrado: con isDense y relleno vertical, el texto se veía cortado por arriba y abajo.
+    constraints: const BoxConstraints(minHeight: 44),
+    alignment: Alignment.centerLeft,
     padding: const EdgeInsets.only(left: 10, right: 4),
     decoration: BoxDecoration(
       color: lavanda,
@@ -370,18 +373,19 @@ class _PantallaPedidoState extends State<PantallaPedido> {
     child: DropdownButtonHideUnderline(
       child: DropdownButton<String>(
         value: opciones.any((o) => o.$1 == elegido) ? elegido : null,
-        isDense: true,
         isExpanded: true,
+        itemHeight: null,
         borderRadius: BorderRadius.circular(8),
         hint: Text(atributo),
         selectedItemBuilder: (_) => [
           for (final o in opciones)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+            Align(
+              alignment: Alignment.centerLeft,
               child: Text(
                 '$atributo: ${o.$1}',
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF111111)),
+                maxLines: 1,
+                style: const TextStyle(fontSize: 14, height: 1.2, fontWeight: FontWeight.w700, color: Color(0xFF111111)),
               ),
             ),
         ],

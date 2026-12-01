@@ -490,18 +490,54 @@ class Motor extends ChangeNotifier {
 
   Future<Object?> dato(String clave) async => base?.leer(clave);
 
-  /// Una frase célebre o refrán al azar para la pantalla del PIN (bajan de Odoo y se ven sin señal).
-  Future<({String texto, String autor})?> fraseAlAzar([math.Random? azar]) async {
-    final frases =
+  /// Qué puede ver el vendedor en la pantalla del PIN (lo elige con el menú de tres puntos).
+  static const tiposFrase = {
+    'cita': 'Citas bíblicas',
+    'proverbio': 'Proverbios',
+    'frase': 'Frases',
+    'todas': 'Todas',
+  };
+
+  /// Nombre de cada tipo en singular, para mostrarlo debajo del autor.
+  static const tipoFraseSingular = {'cita': 'Cita bíblica', 'proverbio': 'Proverbio', 'frase': 'Frase'};
+
+  Future<String> tipoFrase() async {
+    final tipo = '${await dato('frases_tipo') ?? 'todas'}';
+    return tiposFrase.containsKey(tipo) ? tipo : 'todas';
+  }
+
+  Future<void> elegirTipoFrase(String tipo) async {
+    await base?.escribir('frases_tipo', tiposFrase.containsKey(tipo) ? tipo : 'todas');
+  }
+
+  /// Una cita bíblica, proverbio o frase al azar para la pantalla del PIN, del tipo que eligió el vendedor (bajan
+  /// de Odoo y se ven sin señal). Nunca repite la última que se mostró, para que cada entrada traiga una nueva.
+  Future<({String texto, String autor, String tipo})?> fraseAlAzar([math.Random? azar]) async {
+    var frases =
         ((await dato('frases')) as List?)
             ?.whereType<Map>()
             .where((f) => '${f['texto'] ?? ''}'.trim().isNotEmpty)
             .toList() ??
-        const [];
+        const <Map>[];
+    final tipo = await tipoFrase();
+    if (tipo != 'todas') {
+      // Lo que bajó de un Odoo anterior (sin tipo) cuenta como frase.
+      final delTipo = frases.where((f) => '${f['tipo'] ?? 'frase'}' == tipo).toList();
+      if (delTipo.isNotEmpty) frases = delTipo;
+    }
     if (frases.isEmpty) return null;
+    final ultima = '${await dato('frase_ultima') ?? ''}';
+    final nuevas = frases.where((f) => '${f['texto']}'.trim() != ultima).toList();
+    if (nuevas.isNotEmpty) frases = nuevas;
     final f = frases[(azar ?? math.Random()).nextInt(frases.length)];
+    final texto = '${f['texto']}'.trim();
+    await base?.escribir('frase_ultima', texto);
     final autor = '${f['autor'] ?? ''}'.trim();
-    return (texto: '${f['texto']}'.trim(), autor: autor.isEmpty ? 'Anónimo' : autor);
+    return (
+      texto: texto,
+      autor: autor.isEmpty ? 'Anónimo' : autor,
+      tipo: tipoFraseSingular['${f['tipo'] ?? 'frase'}'] ?? 'Frase',
+    );
   }
 
   // ---------------------------------------------------------------- vigía de la señal
