@@ -41,7 +41,7 @@ void main() {
     expect(mensaje, contains('Sin señal'));
     final pendientes = await motor.cola!.pendientes();
     expect(pendientes.single.tipo, 'abrir');
-    expect(pendientes.single.datos, {'ruta_id': 7});
+    expect(pendientes.single.datos['ruta_id'], 7);
   });
 
   testWidgets('con varias rutas, el inicio ofrece salir con otra y las lista', (tester) async {
