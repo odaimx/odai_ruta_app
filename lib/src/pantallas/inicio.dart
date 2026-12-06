@@ -104,7 +104,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
     final principal = (abiertas.isNotEmpty ? abiertas : _jornadas).firstOrNull;
     final principalId = (principal?['jornada'] as Map?)?['id'];
     return Scaffold(
-      appBar: CabeceraOdai(titulo: motor.nombreVendedor.isEmpty ? 'Odai Ruta' : motor.nombreVendedor),
+      appBar: CabeceraOdai(titulo: motor.nombreVendedor.isEmpty ? 'Odai Ruta' : motor.nombreVendedor, logo: true),
       bottomNavigationBar: const PieOdai(),
       body: Column(children: [
         BarraAcciones(motor: motor, acciones: [
