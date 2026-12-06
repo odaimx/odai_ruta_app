@@ -102,12 +102,14 @@ class Miniatura extends StatelessWidget {
   }
 }
 
-/// Cabecera morada de todas las pantallas: el nombre grande en blanco y el logo de ODAI a la derecha.
+/// Cabecera morada de todas las pantallas: el nombre grande en blanco. El logo de ODAI a la derecha solo va en el
+/// inicio (``logo``); en las demás pantallas el espacio queda para el título.
 class CabeceraOdai extends StatelessWidget implements PreferredSizeWidget {
-  const CabeceraOdai({super.key, required this.titulo, this.subtitulo, this.derecha});
+  const CabeceraOdai({super.key, required this.titulo, this.subtitulo, this.derecha, this.logo = false});
 
   final String titulo;
   final String? subtitulo;
+  final bool logo;
 
   /// Lo que va a la derecha en lugar del logo (por ejemplo, la señal en la pantalla del PIN).
   final Widget? derecha;
@@ -132,10 +134,11 @@ class CabeceraOdai extends StatelessWidget implements PreferredSizeWidget {
               style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w500)),
       ]),
       actions: [
-        Padding(
-          padding: const EdgeInsets.only(right: 14),
-          child: derecha ?? Image.asset('assets/logo_blanco.png', height: 20, fit: BoxFit.contain),
-        ),
+        if (derecha != null || logo)
+          Padding(
+            padding: const EdgeInsets.only(right: 14),
+            child: derecha ?? Image.asset('assets/logo_blanco.png', height: 20, fit: BoxFit.contain),
+          ),
       ],
     );
   }

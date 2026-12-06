@@ -55,6 +55,7 @@ Cada versión nueva se publica sola en **Releases** (https://github.com/odaimx/o
 
 | Versión | Fecha | Notas |
 |---|---|---|
+| 1.0.28 | 2026-12-06 | El logo de ODAI de la cabecera solo en el inicio; las demás pantallas usan ese espacio para el título. |
 | 1.0.27 | 2026-12-06 | Pedido: al bajar con "−" una variante a 0, la tarjeta ya no salta a otra variante del pedido (el siguiente "−" la restaba). Cabecera sin logo en el pedido; "Ficha del cliente" en la ficha; logo de la cabecera y del PIN más chicos, con el triángulo de la A en azul cielo. PIN: renglón en blanco entre la cita y el autor; "Escribe tu PIN" y círculos más abajo. |
 | 1.0.26 | 2026-12-06 | PIN: la flecha (otra cita) más chica, a la altura del autor; sin tres puntos. Qué ver (citas, proverbios, frases o todas) se elige en el menú ⋮ del inicio. |
 | 1.0.25 | 2026-12-06 | Pantalla del PIN: sin barra de avance, el PIN y el teclado más arriba; la cita usa todo el ancho, el autor a la derecha y debajo la flecha (izquierda) y los tres puntos (derecha). |

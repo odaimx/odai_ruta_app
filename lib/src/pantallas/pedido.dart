@@ -729,8 +729,6 @@ class _PantallaPedidoState extends State<PantallaPedido> {
       appBar: CabeceraOdai(
         titulo: widget.motor.nombreVendedor.isEmpty ? '${v['cliente']}' : widget.motor.nombreVendedor,
         subtitulo: '${(v['comercial'] as String?)?.isNotEmpty == true ? v['comercial'] : v['cliente']}',
-        // Sin logo: así cabe el nombre del cliente completo.
-        derecha: const SizedBox.shrink(),
       ),
       body: Column(
         children: [
