@@ -178,19 +178,19 @@ class _PantallaPinState extends State<PantallaPin> {
           style: tema.textTheme.bodySmall?.copyWith(fontSize: 10, color: const Color(0xFF8A8494)),
         ),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          IconButton(
+          // Con el mismo recuadro que los botones de la barra de la ruta.
+          BotonCuadro(
             key: const ValueKey('frase_siguiente'),
             tooltip: 'Otra',
-            visualDensity: VisualDensity.compact,
             onPressed: _siguienteFrase,
-            icon: const Icon(Icons.keyboard_double_arrow_right, size: 30, color: Color(0xFF111111)),
+            icono: Icons.keyboard_double_arrow_right,
           ),
           PopupMenuButton<String>(
             key: const ValueKey('frase_tipo'),
             tooltip: 'Qué quiere ver',
             initialValue: _tipoFrase,
             onSelected: _elegirTipo,
-            icon: const Icon(Icons.more_vert, size: 26, color: Color(0xFF111111)),
+            child: IgnorePointer(child: BotonCuadro(tooltip: '', onPressed: () {}, icono: Icons.more_vert)),
             itemBuilder: (_) => [
               for (final e in Motor.tiposFrase.entries)
                 CheckedPopupMenuItem<String>(
