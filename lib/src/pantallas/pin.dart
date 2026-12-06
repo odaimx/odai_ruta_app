@@ -175,7 +175,8 @@ class _PantallaPinState extends State<PantallaPin> {
           _tipoFrase == 'todas' ? f.tipo : Motor.tiposFrase[_tipoFrase]!,
           key: const ValueKey('frase_tipo_texto'),
           textAlign: TextAlign.right,
-          style: tema.textTheme.bodySmall?.copyWith(fontSize: 10, color: const Color(0xFF8A8494)),
+          style: tema.textTheme.bodySmall
+              ?.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF6E6680)),
         ),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           // Con el mismo recuadro que los botones de la barra de la ruta.
