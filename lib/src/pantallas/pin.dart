@@ -103,13 +103,6 @@ class _PantallaPinState extends State<PantallaPin> {
     if (mounted && f != null) setState(() => _frase = f);
   }
 
-  /// Qué quiere ver: citas bíblicas, proverbios, frases o todas. Se guarda en el celular.
-  Future<void> _elegirTipo(String tipo) async {
-    await widget.motor.elegirTipoFrase(tipo);
-    if (mounted) setState(() => _tipoFrase = tipo);
-    await _siguienteFrase();
-  }
-
   Widget _teclado(ThemeData tema) {
     Widget tecla(String t) {
       final Widget contenido = switch (t) {
@@ -166,41 +159,30 @@ class _PantallaPinState extends State<PantallaPin> {
             textAlign: TextAlign.center,
             style: tema.textTheme.titleMedium?.copyWith(fontStyle: FontStyle.italic, color: const Color(0xFF222222))),
         const SizedBox(height: 2),
-        // El autor a la derecha y, debajo, la flecha (otra) a la izquierda y los tres puntos a la derecha.
-        Text(f.autor,
-            key: const ValueKey('frase_autor'),
-            textAlign: TextAlign.right,
-            style: tema.textTheme.bodyMedium?.copyWith(color: moradoOscuro, fontWeight: FontWeight.w600)),
-        Text(
-          _tipoFrase == 'todas' ? f.tipo : Motor.tiposFrase[_tipoFrase]!,
-          key: const ValueKey('frase_tipo_texto'),
-          textAlign: TextAlign.right,
-          style: tema.textTheme.bodySmall
-              ?.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF6E6680)),
-        ),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          // Con el mismo recuadro que los botones de la barra de la ruta.
+        // La flecha (otra) a la izquierda, a la altura del autor. Qué ver se elige en el menú del inicio.
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           BotonCuadro(
             key: const ValueKey('frase_siguiente'),
             tooltip: 'Otra',
             onPressed: _siguienteFrase,
             icono: Icons.keyboard_double_arrow_right,
+            lado: 38,
+            margenIzquierdo: 0,
           ),
-          PopupMenuButton<String>(
-            key: const ValueKey('frase_tipo'),
-            tooltip: 'Qué quiere ver',
-            initialValue: _tipoFrase,
-            onSelected: _elegirTipo,
-            child: IgnorePointer(child: BotonCuadro(tooltip: '', onPressed: () {}, icono: Icons.more_vert)),
-            itemBuilder: (_) => [
-              for (final e in Motor.tiposFrase.entries)
-                CheckedPopupMenuItem<String>(
-                  key: ValueKey('frase_tipo_${e.key}'),
-                  value: e.key,
-                  checked: e.key == _tipoFrase,
-                  child: Text(e.value),
-                ),
-            ],
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(f.autor,
+                  key: const ValueKey('frase_autor'),
+                  textAlign: TextAlign.right,
+                  style: tema.textTheme.bodyMedium?.copyWith(color: moradoOscuro, fontWeight: FontWeight.w600)),
+              Text(
+                _tipoFrase == 'todas' ? f.tipo : Motor.tiposFrase[_tipoFrase]!,
+                key: const ValueKey('frase_tipo_texto'),
+                textAlign: TextAlign.right,
+                style: tema.textTheme.bodySmall
+                    ?.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF6E6680)),
+              ),
+            ]),
           ),
         ]),
       ]),
