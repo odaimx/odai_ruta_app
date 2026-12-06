@@ -54,6 +54,31 @@ class _PantallaInicioState extends State<PantallaInicio> {
     super.dispose();
   }
 
+  /// Qué se ve al entrar con el PIN: citas bíblicas, proverbios, frases o todas. Se guarda en el celular.
+  Future<void> _elegirFrases() async {
+    final actual = await widget.motor.tipoFrase();
+    if (!mounted) return;
+    final elegido = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Al entrar con el PIN ver'),
+        children: [
+          for (final e in Motor.tiposFrase.entries)
+            ListTile(
+              key: ValueKey('frase_tipo_${e.key}'),
+              leading: Icon(e.key == actual ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  color: moradoOdai),
+              title: Text(e.value),
+              onTap: () => Navigator.pop(context, e.key),
+            ),
+        ],
+      ),
+    );
+    if (elegido == null) return;
+    await widget.motor.elegirTipoFrase(elegido);
+    if (mounted) avisar(context, 'Listo: ${Motor.tiposFrase[elegido]}.');
+  }
+
   Future<void> _cargar() async {
     final jornadas = ((await widget.motor.dato('jornadas')) as List?)?.whereType<Map>().toList() ?? const [];
     final rutas = ((await widget.motor.dato('rutas')) as List?)?.whereType<Map>().toList() ?? const [];
@@ -87,6 +112,7 @@ class _PantallaInicioState extends State<PantallaInicio> {
           if (motor.pin != null) Accion(Icons.lock, 'Bloquear', motor.bloquearPantalla, principal: true),
           Accion(Icons.password, 'Cambiar mi PIN',
               () => Navigator.push(context, MaterialPageRoute(builder: (_) => PantallaNuevoPin(motor: motor)))),
+          Accion(Icons.format_quote, 'Citas y frases del PIN', _elegirFrases),
         ]),
         Expanded(
           child: RefreshIndicator(

@@ -431,22 +431,30 @@ class BarraAcciones extends StatelessWidget {
 /// Botón cuadrado de la barra (agregar cliente, ordenar, mapa): icono grande con marco y fondo lavanda.
 class BotonCuadro extends StatelessWidget {
   const BotonCuadro(
-      {super.key, required this.icono, required this.tooltip, required this.onPressed, this.activo = false});
+      {super.key,
+      required this.icono,
+      required this.tooltip,
+      required this.onPressed,
+      this.activo = false,
+      this.lado = 46,
+      this.margenIzquierdo = 6});
 
   final IconData icono;
   final String tooltip;
   final VoidCallback? onPressed;
   final bool activo;
+  final double lado;
+  final double margenIzquierdo;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 6),
+      padding: EdgeInsets.only(left: margenIzquierdo),
       child: Tooltip(
         message: tooltip,
         child: SizedBox(
-          width: 46,
-          height: 46,
+          width: lado,
+          height: lado,
           child: OutlinedButton(
             onPressed: onPressed,
             style: OutlinedButton.styleFrom(
@@ -454,7 +462,7 @@ class BotonCuadro extends StatelessWidget {
               backgroundColor: activo ? moradoOdai : lavanda,
               side: const BorderSide(color: bordeMorado, width: 1.2),
             ),
-            child: Icon(icono, size: 28, color: activo ? Colors.white : const Color(0xFF111111)),
+            child: Icon(icono, size: lado * 0.6, color: activo ? Colors.white : const Color(0xFF111111)),
           ),
         ),
       ),

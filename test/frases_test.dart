@@ -59,9 +59,12 @@ void main() {
     expect((f.texto, f.autor, f.tipo), ('Sin tipo.', 'Anónimo', 'Frase'));
   });
 
-  testWidgets('el menú de tres puntos elige qué ver y lo dice debajo del autor', (tester) async {
+  testWidgets('el PIN muestra la flecha a la altura del autor y el tipo elegido en el inicio', (tester) async {
     late Motor motor;
-    await tester.runAsync(() async => motor = await _motor());
+    await tester.runAsync(() async {
+      motor = await _motor();
+      await motor.elegirTipoFrase('cita');
+    });
     tester.view.physicalSize = const Size(720, 1520);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -69,18 +72,16 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('frase')), findsOneWidget);
-    expect(find.byKey(const ValueKey('frase_tipo')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('frase_tipo')));
-    await tester.pumpAndSettle();
-    for (final nombre in ['Citas bíblicas', 'Proverbios', 'Frases', 'Todas']) {
-      expect(find.text(nombre), findsOneWidget);
-    }
-    await tester.tap(find.text('Citas bíblicas'));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('frase_tipo')), findsNothing, reason: 'Qué ver se elige en el menú del inicio');
     expect(tester.widget<Text>(find.byKey(const ValueKey('frase_tipo_texto'))).data, 'Citas bíblicas');
     final autor = tester.widget<Text>(find.byKey(const ValueKey('frase_autor'))).data;
     expect(['Filipenses 4:13', 'Salmos 23:1'], contains(autor));
+    final flecha = tester.getTopLeft(find.byKey(const ValueKey('frase_siguiente'))).dy;
+    final textoAutor = tester.getTopLeft(find.byKey(const ValueKey('frase_autor'))).dy;
+    expect((flecha - textoAutor).abs(), lessThan(4), reason: 'La flecha va a la altura del autor');
+    await tester.tap(find.byKey(const ValueKey('frase_siguiente')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull, reason: 'Sin desbordes en un celular de 720x1520');
   });
 }
