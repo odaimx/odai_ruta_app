@@ -159,55 +159,51 @@ class _PantallaPinState extends State<PantallaPin> {
     final f = _frase;
     if (f == null) return const SizedBox(height: 8);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('"${f.texto}"',
             key: const ValueKey('frase'),
             textAlign: TextAlign.center,
             style: tema.textTheme.titleMedium?.copyWith(fontStyle: FontStyle.italic, color: const Color(0xFF222222))),
         const SizedBox(height: 2),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Column(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(
-              key: const ValueKey('frase_siguiente'),
-              tooltip: 'Otra',
-              visualDensity: VisualDensity.compact,
-              onPressed: _siguienteFrase,
-              icon: const Icon(Icons.keyboard_double_arrow_right, size: 30, color: Color(0xFF111111)),
-            ),
-            PopupMenuButton<String>(
-              key: const ValueKey('frase_tipo'),
-              tooltip: 'Qué quiere ver',
-              initialValue: _tipoFrase,
-              onSelected: _elegirTipo,
-              icon: const Icon(Icons.more_vert, size: 26, color: Color(0xFF111111)),
-              itemBuilder: (_) => [
-                for (final e in Motor.tiposFrase.entries)
-                  CheckedPopupMenuItem<String>(
-                    key: ValueKey('frase_tipo_${e.key}'),
-                    value: e.key,
-                    checked: e.key == _tipoFrase,
-                    child: Text(e.value),
-                  ),
-              ],
-            ),
-          ]),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(f.autor,
-                    key: const ValueKey('frase_autor'),
-                    textAlign: TextAlign.right,
-                    style: tema.textTheme.bodyMedium?.copyWith(color: moradoOscuro, fontWeight: FontWeight.w600)),
-                Text(
-                  _tipoFrase == 'todas' ? f.tipo : Motor.tiposFrase[_tipoFrase]!,
-                  key: const ValueKey('frase_tipo_texto'),
-                  textAlign: TextAlign.right,
-                  style: tema.textTheme.bodySmall?.copyWith(fontSize: 10, color: const Color(0xFF8A8494)),
+        // Otra, qué quiere ver y el autor en una sola línea, debajo de la cita (la cita usa todo el ancho).
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          IconButton(
+            key: const ValueKey('frase_siguiente'),
+            tooltip: 'Otra',
+            visualDensity: VisualDensity.compact,
+            onPressed: _siguienteFrase,
+            icon: const Icon(Icons.keyboard_double_arrow_right, size: 30, color: Color(0xFF111111)),
+          ),
+          PopupMenuButton<String>(
+            key: const ValueKey('frase_tipo'),
+            tooltip: 'Qué quiere ver',
+            initialValue: _tipoFrase,
+            onSelected: _elegirTipo,
+            icon: const Icon(Icons.more_vert, size: 26, color: Color(0xFF111111)),
+            itemBuilder: (_) => [
+              for (final e in Motor.tiposFrase.entries)
+                CheckedPopupMenuItem<String>(
+                  key: ValueKey('frase_tipo_${e.key}'),
+                  value: e.key,
+                  checked: e.key == _tipoFrase,
+                  child: Text(e.value),
                 ),
-              ]),
-            ),
+            ],
+          ),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(f.autor,
+                  key: const ValueKey('frase_autor'),
+                  textAlign: TextAlign.right,
+                  style: tema.textTheme.bodyMedium?.copyWith(color: moradoOscuro, fontWeight: FontWeight.w600)),
+              Text(
+                _tipoFrase == 'todas' ? f.tipo : Motor.tiposFrase[_tipoFrase]!,
+                key: const ValueKey('frase_tipo_texto'),
+                textAlign: TextAlign.right,
+                style: tema.textTheme.bodySmall?.copyWith(fontSize: 10, color: const Color(0xFF8A8494)),
+              ),
+            ]),
           ),
         ]),
       ]),
@@ -263,6 +259,8 @@ class _PantallaPinState extends State<PantallaPin> {
                       ),
                     const SizedBox(height: 24),
                   ] else ...[
+                    Text('Escribe tu PIN', style: tema.textTheme.titleMedium),
+                    const SizedBox(height: 6),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(
@@ -279,14 +277,7 @@ class _PantallaPinState extends State<PantallaPin> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text('Escribe tu PIN', style: tema.textTheme.titleMedium),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 4),
-                      child: _validando
-                          ? const LinearProgressIndicator(minHeight: 8)
-                          : BarraAvance(valor: _pin.length / 6, alto: 8),
-                    ),
+                    const SizedBox(height: 6),
                     SizedBox(
                       height: 22,
                       child: Text(_mensaje ?? '', textAlign: TextAlign.center, style: TextStyle(color: tema.colorScheme.error)),
@@ -300,7 +291,7 @@ class _PantallaPinState extends State<PantallaPin> {
                       ),
                     ]),
                     _teclado(tema),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 18),
                   ],
                 ],
               ),
