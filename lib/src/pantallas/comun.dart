@@ -134,7 +134,7 @@ class CabeceraOdai extends StatelessWidget implements PreferredSizeWidget {
       actions: [
         Padding(
           padding: const EdgeInsets.only(right: 14),
-          child: derecha ?? Image.asset('assets/logo_blanco.png', height: 26, fit: BoxFit.contain),
+          child: derecha ?? Image.asset('assets/logo_blanco.png', height: 20, fit: BoxFit.contain),
         ),
       ],
     );

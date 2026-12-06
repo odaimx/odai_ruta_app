@@ -230,6 +230,10 @@ class _PantallaPedidoState extends State<PantallaPedido> {
       }
     }
     setState(() {
+      // La tarjeta se queda en la variante que se está moviendo. Antes, al llegar a 0 la tarjeta saltaba a otra
+      // variante del mismo producto que ya iba en el pedido (con su cantidad) y el siguiente "−" la restaba a ella.
+      final plantilla = producto['plantilla'];
+      if (plantilla is int) _variante[plantilla] = producto['id'] as int;
       final l = _linea(producto, uomId);
       if (cantidad <= 0) {
         if (l != null) _lineas.remove(l);
@@ -725,6 +729,8 @@ class _PantallaPedidoState extends State<PantallaPedido> {
       appBar: CabeceraOdai(
         titulo: widget.motor.nombreVendedor.isEmpty ? '${v['cliente']}' : widget.motor.nombreVendedor,
         subtitulo: '${(v['comercial'] as String?)?.isNotEmpty == true ? v['comercial'] : v['cliente']}',
+        // Sin logo: así cabe el nombre del cliente completo.
+        derecha: const SizedBox.shrink(),
       ),
       body: Column(
         children: [
