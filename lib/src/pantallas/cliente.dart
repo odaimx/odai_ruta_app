@@ -99,9 +99,8 @@ class _PantallaClienteState extends State<PantallaCliente> {
     final tema = Theme.of(context);
     final pedidos = ((v['pedidos'] as List?) ?? const []).whereType<Map>().toList();
     return Scaffold(
-      appBar: CabeceraOdai(
-          titulo: widget.motor.nombreVendedor.isEmpty ? '${v['cliente']}' : widget.motor.nombreVendedor,
-          subtitulo: '${v['cliente']}'),
+      // Los datos del cliente van abajo; arriba solo el título, como en "Datos del cliente".
+      appBar: const CabeceraOdai(titulo: 'Ficha del cliente'),
       bottomNavigationBar: const PieOdai(),
       body: Column(children: [
         BarraAcciones(motor: widget.motor, acciones: [

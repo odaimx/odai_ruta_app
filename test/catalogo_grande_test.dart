@@ -171,6 +171,48 @@ void main() {
     expect(find.textContaining('En el pedido: 1 Limón 2 L'), findsOneWidget);
   });
 
+  testWidgets('el "−" se queda en la variante: al llegar a 0 no salta a otra que ya va en el pedido', (tester) async {
+    late Motor motor;
+    await tester.runAsync(
+      () async => motor = (await motorCon([
+        for (final p in catalogoGrande().take(4)) {...p}..remove('imagen'),
+      ])).$1,
+    );
+    tester.view.physicalSize = const Size(400, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: PantallaPedido(motor: motor, jornadaId: 3, visitaId: 10)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    Future<void> cinco(int id) async {
+      await tester.tap(find.byKey(ValueKey('agregar_$id')));
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(find.byIcon(Icons.add_circle_outline));
+        await tester.pumpAndSettle();
+      }
+    }
+
+    // Cinco de (Limón, 600 ml) y cinco de (Cola, 2 L), cada una encontrada con la lupa.
+    await tester.enterText(find.byType(TextField).first, 'Limón');
+    await tester.pumpAndSettle();
+    await cinco(3);
+    await tester.enterText(find.byType(TextField).first, '2 L');
+    await tester.pumpAndSettle();
+    await cinco(2);
+    await tester.enterText(find.byType(TextField).first, '');
+    await tester.pumpAndSettle();
+    expect(find.textContaining(r'2 productos · $100.00'), findsOneWidget);
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.byIcon(Icons.remove_circle_outline));
+      await tester.pumpAndSettle();
+    }
+    expect(find.textContaining(r'1 producto · $50.00'), findsOneWidget);
+    expect(find.byKey(const ValueKey('agregar_2')), findsOneWidget, reason: 'La tarjeta sigue en (Cola, 2 L), en 0');
+    expect(find.byIcon(Icons.remove_circle_outline), findsNothing, reason: 'Otro "−" no resta la otra variante');
+    expect(find.textContaining('En el pedido: 5 Limón 600 ml'), findsOneWidget);
+  });
+
   testWidgets('kits: el incompleto no se vende y no pasa de lo que se puede armar', (tester) async {
     late Motor motor;
     await tester.runAsync(

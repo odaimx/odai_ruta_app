@@ -158,7 +158,7 @@ class _PantallaPinState extends State<PantallaPin> {
             key: const ValueKey('frase'),
             textAlign: TextAlign.center,
             style: tema.textTheme.titleMedium?.copyWith(fontStyle: FontStyle.italic, color: const Color(0xFF222222))),
-        const SizedBox(height: 2),
+        const SizedBox(height: 16), // Un renglón en blanco entre la cita y el autor.
         // La flecha (otra) a la izquierda, a la altura del autor. Qué ver se elige en el menú del inicio.
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           BotonCuadro(
@@ -208,7 +208,7 @@ class _PantallaPinState extends State<PantallaPin> {
               child: Column(
                 children: [
                   const SizedBox(height: 12),
-                  Image.asset('assets/logo.png', height: 50),
+                  Image.asset('assets/logo.png', height: 40),
                   const SizedBox(height: 4),
                   Text('VENTA EN RUTA',
                       style: tema.textTheme.headlineSmall
@@ -238,6 +238,10 @@ class _PantallaPinState extends State<PantallaPin> {
                       ),
                     const SizedBox(height: 24),
                   ] else ...[
+                    SizedBox(
+                      height: 22,
+                      child: Text(_mensaje ?? '', textAlign: TextAlign.center, style: TextStyle(color: tema.colorScheme.error)),
+                    ),
                     Text('Escribe tu PIN', style: tema.textTheme.titleMedium),
                     const SizedBox(height: 6),
                     Row(
@@ -257,10 +261,6 @@ class _PantallaPinState extends State<PantallaPin> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    SizedBox(
-                      height: 22,
-                      child: Text(_mensaje ?? '', textAlign: TextAlign.center, style: TextStyle(color: tema.colorScheme.error)),
-                    ),
                     Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                       TextButton(onPressed: _solicitar, child: const Text('Olvidé mi PIN', style: TextStyle(fontSize: 16))),
                       TextButton(
