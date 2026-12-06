@@ -55,7 +55,7 @@ Cada versión nueva se publica sola en **Releases** (https://github.com/odaimx/o
 
 | Versión | Fecha | Notas |
 |---|---|---|
-| 1.0.25 | 2026-12-06 | Pantalla del PIN: sin barra de avance, círculos más abajo y teclado más arriba; la flecha, el menú y el autor en una sola línea bajo la cita, que usa todo el ancho. |
+| 1.0.25 | 2026-12-06 | Pantalla del PIN: sin barra de avance, el PIN y el teclado más arriba; la cita usa todo el ancho, el autor a la derecha y debajo la flecha (izquierda) y los tres puntos (derecha). |
 | 1.0.24 | 2026-12-06 | Pantalla del PIN: menú para ver citas bíblicas, proverbios, frases o todas (una nueva en cada entrada) y más espacio para el texto; listas de sabor/tamaño del pedido ya no se ven cortadas. |
 | 1.0.23 | 2026-12-01 | Salir con otra ruta desde el inicio (vendedor con varias rutas; necesita Venta en ruta 20.0.1.7.0). |
 | 1.0.22 | 2026-11-30 | `apk/odai-ruta-1.0.22.apk`, APK de producción. |

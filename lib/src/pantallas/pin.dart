@@ -166,8 +166,18 @@ class _PantallaPinState extends State<PantallaPin> {
             textAlign: TextAlign.center,
             style: tema.textTheme.titleMedium?.copyWith(fontStyle: FontStyle.italic, color: const Color(0xFF222222))),
         const SizedBox(height: 2),
-        // Otra, qué quiere ver y el autor en una sola línea, debajo de la cita (la cita usa todo el ancho).
-        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        // El autor a la derecha y, debajo, la flecha (otra) a la izquierda y los tres puntos a la derecha.
+        Text(f.autor,
+            key: const ValueKey('frase_autor'),
+            textAlign: TextAlign.right,
+            style: tema.textTheme.bodyMedium?.copyWith(color: moradoOscuro, fontWeight: FontWeight.w600)),
+        Text(
+          _tipoFrase == 'todas' ? f.tipo : Motor.tiposFrase[_tipoFrase]!,
+          key: const ValueKey('frase_tipo_texto'),
+          textAlign: TextAlign.right,
+          style: tema.textTheme.bodySmall?.copyWith(fontSize: 10, color: const Color(0xFF8A8494)),
+        ),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           IconButton(
             key: const ValueKey('frase_siguiente'),
             tooltip: 'Otra',
@@ -190,20 +200,6 @@ class _PantallaPinState extends State<PantallaPin> {
                   child: Text(e.value),
                 ),
             ],
-          ),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(f.autor,
-                  key: const ValueKey('frase_autor'),
-                  textAlign: TextAlign.right,
-                  style: tema.textTheme.bodyMedium?.copyWith(color: moradoOscuro, fontWeight: FontWeight.w600)),
-              Text(
-                _tipoFrase == 'todas' ? f.tipo : Motor.tiposFrase[_tipoFrase]!,
-                key: const ValueKey('frase_tipo_texto'),
-                textAlign: TextAlign.right,
-                style: tema.textTheme.bodySmall?.copyWith(fontSize: 10, color: const Color(0xFF8A8494)),
-              ),
-            ]),
           ),
         ]),
       ]),
@@ -291,7 +287,7 @@ class _PantallaPinState extends State<PantallaPin> {
                       ),
                     ]),
                     _teclado(tema),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 44),
                   ],
                 ],
               ),
