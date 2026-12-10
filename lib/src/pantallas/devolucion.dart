@@ -4,6 +4,7 @@ import '../motor.dart';
 import '../ruta.dart';
 import '../tema.dart';
 import 'comun.dart';
+import 'tickets.dart';
 
 double _num(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0.0;
 
@@ -68,7 +69,7 @@ class _PantallaDevolucionState extends State<PantallaDevolucion> {
   Future<void> _guardar() async {
     setState(() => _guardando = true);
     try {
-      await widget.motor.registrar('devolucion', {
+      final uuid = await widget.motor.registrar('devolucion', {
         'visita_id': widget.visitaId,
         'pedido_id': widget.pedido['id'],
         'todo': _todo,
@@ -84,8 +85,10 @@ class _PantallaDevolucionState extends State<PantallaDevolucion> {
       });
       if (mounted) {
         avisar(context, _oficina.isEmpty ? 'Devolución guardada.' : 'Devolución enviada a la oficina para revisión.');
-        Navigator.pop(context);
+        // La que espera revisión de la oficina aún no tiene ticket.
+        if (_oficina.isEmpty) await ofrecerTicket(context, widget.motor, uuid);
       }
+      if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
         setState(() => _guardando = false);

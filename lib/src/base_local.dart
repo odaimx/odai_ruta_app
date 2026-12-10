@@ -236,6 +236,19 @@ class Cola {
     return filas.map(Operacion.desdeFila).toList();
   }
 
+  /// Las operaciones de [tipos], la más reciente primero.
+  Future<List<Operacion>> conTicket(Iterable<String> tipos, {int limite = 80}) async {
+    final lista = tipos.toList();
+    final filas = await _db.query(
+      'cola',
+      where: 'tipo IN (${List.filled(lista.length, '?').join(', ')})',
+      whereArgs: lista,
+      orderBy: 'orden DESC',
+      limit: limite,
+    );
+    return filas.map(Operacion.desdeFila).toList();
+  }
+
   Future<int> contarPendientes() async {
     final r = await _db.rawQuery('SELECT COUNT(*) AS n FROM cola WHERE estado = ?', [EstadoCola.pendiente]);
     return (r.first['n'] as int?) ?? 0;

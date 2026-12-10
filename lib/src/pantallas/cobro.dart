@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../motor.dart';
 import '../ruta.dart';
 import 'comun.dart';
+import 'tickets.dart';
 
 /// Cobro de facturas del cliente (de cualquier día). Odoo aplica el monto de la más antigua a la más nueva.
 class PantallaCobro extends StatefulWidget {
@@ -95,7 +96,7 @@ class _PantallaCobroState extends State<PantallaCobro> {
     }
     setState(() => _guardando = true);
     try {
-      await widget.motor.registrar('cobro', {
+      final uuid = await widget.motor.registrar('cobro', {
         'visita_id': widget.visitaId,
         'journal_id': _diario,
         'monto': monto,
@@ -105,8 +106,9 @@ class _PantallaCobroState extends State<PantallaCobro> {
       });
       if (mounted) {
         avisar(context, 'Cobro de ${moneda(monto)} guardado.');
-        Navigator.pop(context);
+        await ofrecerTicket(context, widget.motor, uuid);
       }
+      if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
         setState(() => _guardando = false);

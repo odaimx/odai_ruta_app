@@ -10,6 +10,7 @@ import '../tema.dart';
 import 'comun.dart';
 import 'pedido.dart';
 import 'sin_venta.dart';
+import 'tickets.dart';
 
 /// Ficha del cliente: crédito, lo que debe y qué hacer en la visita.
 class PantallaCliente extends StatefulWidget {
@@ -128,6 +129,8 @@ class _PantallaClienteState extends State<PantallaCliente> {
           if (puntoDe(v) != null) Accion(Icons.directions, 'Cómo llegar', () => comoLlegar(context, puntoDe(v)!)),
           Accion(Icons.edit, 'Modificar cliente',
               () => _ir(PantallaDatosCliente(motor: widget.motor, jornadaId: widget.jornadaId, visita: v))),
+          Accion(Icons.receipt_long, 'Tickets del cliente',
+              () => _ir(PantallaTickets(motor: widget.motor, visitaId: _vid, titulo: 'Tickets del cliente'))),
         ]),
         Expanded(
           child: ListView(

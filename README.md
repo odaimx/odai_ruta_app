@@ -32,6 +32,14 @@ App Flutter del vendedor para trabajar **sin internet primero** contra Odoo 20 c
 - **Cobro:** facturas abiertas (descontando cobros por enviar), forma de pago, monto, referencia. Con señal no
   deja cobrar de más; sin señal avisa que el excedente queda a favor del cliente.
 - **Sin venta:** motivo y nota.
+- **Ticket:** al guardar un pedido, cobro o devolución ofrece imprimirlo en la impresora térmica Bluetooth (58 u
+  80 mm, según la ruta en Odoo) o compartir el PDF por WhatsApp. También desde el menú ⋮: "Tickets e impresora"
+  (todos, con la impresora elegida, acentos sí o no y si se ofrece al guardar) y "Tickets del cliente" en su ficha.
+  El ticket lo arma Odoo, así que la primera vez necesita señal; después se reimprime sin señal.
+- **En vivo:** con el seguimiento de Odoo, la app abierta y la jornada en ruta, la posición viaja en el latido cada
+  los segundos que diga Odoo, para el panel "En vivo" de la oficina. Nunca en segundo plano.
+- **Zona horaria:** la del celular va al emparejar y en cada latido; Odoo la usa para saber qué día es para el
+  vendedor.
 
 Todo se guarda primero en el celular. Lo que se captura sin comunicación reciente con Odoo va marcado
 `sin_senal` (Odoo no lo rechaza por crédito ni por cobrar de más; lo deja para la oficina).
@@ -55,6 +63,7 @@ Cada versión nueva se publica sola en **Releases** (https://github.com/odaimx/o
 
 | Versión | Fecha | Notas |
 |---|---|---|
+| 1.0.29 | 2026-12-10 | Ticket de pedido, cobro y devolución: imprimir en impresora térmica Bluetooth (58 u 80 mm) o compartir el PDF por WhatsApp; se reimprime sin señal. Posición en vivo en el latido para el panel "En vivo" de Odoo. La zona horaria del celular va a Odoo. Requiere Venta en ruta 20.0.1.13.0. |
 | 1.0.28 | 2026-12-06 | El logo de ODAI de la cabecera solo en el inicio; las demás pantallas usan ese espacio para el título. |
 | 1.0.27 | 2026-12-06 | Pedido: al bajar con "−" una variante a 0, la tarjeta ya no salta a otra variante del pedido (el siguiente "−" la restaba). Cabecera sin logo en el pedido; "Ficha del cliente" en la ficha; logo de la cabecera y del PIN más chicos, con el triángulo de la A en azul cielo. PIN: renglón en blanco entre la cita y el autor; "Escribe tu PIN" y círculos más abajo. |
 | 1.0.26 | 2026-12-06 | PIN: la flecha (otra cita) más chica, a la altura del autor; sin tres puntos. Qué ver (citas, proverbios, frases o todas) se elige en el menú ⋮ del inicio. |

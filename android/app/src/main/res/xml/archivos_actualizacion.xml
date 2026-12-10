@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Solo la carpeta donde la app deja el APK descargado, para pasarlo al instalador de Android. -->
+<!-- Solo la carpeta del APK descargado (para el instalador de Android) y la del ticket en PDF (para compartirlo). -->
 <paths>
     <cache-path name="actualizacion" path="actualizacion/"/>
+    <cache-path name="tickets" path="tickets/"/>
 </paths>

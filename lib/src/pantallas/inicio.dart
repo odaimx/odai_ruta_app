@@ -11,6 +11,7 @@ import '../tema.dart';
 import 'comun.dart';
 import 'pin.dart';
 import 'ruta.dart';
+import 'tickets.dart';
 
 String _fechaLocal(DateTime? utc) {
   if (utc == null) return 'nunca';
@@ -112,6 +113,8 @@ class _PantallaInicioState extends State<PantallaInicio> {
           if (motor.pin != null) Accion(Icons.lock, 'Bloquear', motor.bloquearPantalla, principal: true),
           Accion(Icons.password, 'Cambiar mi PIN',
               () => Navigator.push(context, MaterialPageRoute(builder: (_) => PantallaNuevoPin(motor: motor)))),
+          Accion(Icons.receipt_long, 'Tickets e impresora',
+              () => Navigator.push(context, MaterialPageRoute(builder: (_) => PantallaTickets(motor: motor)))),
           Accion(Icons.format_quote, 'Citas y frases del PIN', _elegirFrases),
         ]),
         Expanded(

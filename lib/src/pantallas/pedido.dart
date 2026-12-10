@@ -8,6 +8,7 @@ import 'cliente_datos.dart';
 import 'cobro.dart';
 import 'comun.dart';
 import 'sin_venta.dart';
+import 'tickets.dart';
 
 /// Levantar pedido: buscar o escanear productos, carrito, contado o crédito, factura. El precio lo pone la lista
 /// de precios del cliente; el vendedor no lo cambia (si está mal, la oficina corrige la lista).
@@ -180,8 +181,9 @@ class _PantallaPedidoState extends State<PantallaPedido> {
       }
       if (mounted) {
         avisar(context, 'Pedido por ${moneda(total)} guardado.');
-        Navigator.pop(context);
+        await ofrecerTicket(context, widget.motor, uuid);
       }
+      if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) {
         setState(() => _enviando = false);

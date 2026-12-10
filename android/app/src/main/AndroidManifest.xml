@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <!-- Para instalar la versión nueva que se descarga desde Odoo (Android siempre pide confirmar). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Imprimir el ticket en la impresora térmica Bluetooth ya vinculada (no busca equipos nuevos). -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
     <!-- La base local y el token no salen del celular: sin respaldo en la nube ni paso a otro equipo. -->
     <application
         android:label="Odai Ruta"
@@ -73,6 +78,13 @@
         <intent>
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="waze"/>
+        </intent>
+        <!-- Compartir el ticket en PDF directo por WhatsApp (o WhatsApp Business). -->
+        <package android:name="com.whatsapp"/>
+        <package android:name="com.whatsapp.w4b"/>
+        <intent>
+            <action android:name="android.intent.action.SEND"/>
+            <data android:mimeType="application/pdf"/>
         </intent>
         <!-- Llamar al cliente desde la ficha del mapa. -->
         <intent>
