@@ -205,6 +205,10 @@ class Api {
     return (r['imagenes'] as Map?) ?? const {};
   }
 
+  /// Ticket de un pedido, cobro o devolución: `{nombre, ancho, papel_mm, texto: [...], pdf?}`.
+  Future<Map<String, Object?>> ticket(String tipo, int id, {bool pdf = false}) =>
+      llamar('ticket', {'tipo': tipo, 'id': id, 'pdf': pdf});
+
   Future<List<Object?>> subir(List<Map<String, Object?>> operaciones) async {
     final r = await llamar('subir', {'operaciones': operaciones});
     return (r['resultados'] as List?) ?? const [];

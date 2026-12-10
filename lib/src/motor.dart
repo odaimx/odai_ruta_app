@@ -12,6 +12,7 @@ import 'api.dart';
 import 'base_local.dart';
 import 'pin.dart';
 import 'ruta.dart';
+import 'ticket.dart';
 import 'ubicacion.dart';
 import 'version.dart';
 
@@ -58,7 +59,11 @@ class Motor extends ChangeNotifier {
     this.crearApi,
     DateTime Function()? reloj,
     this.permitirHttp = false,
+    this.plataforma,
   }) : reloj = reloj ?? DateTime.now;
+
+  /// Zona horaria, impresora Bluetooth y compartir (en pruebas, una de mentira o ninguna).
+  final Plataforma? plataforma;
 
   final Almacen almacen;
 
@@ -186,11 +191,13 @@ class Motor extends ChangeNotifier {
       await almacen.escribir(Claves.idInstalacion, instalacion);
     }
     final nueva = _nuevaApi(qr.url, qr.db, null);
+    final zona = await zonaCelular();
     final r = await nueva.emparejar(qr.codigo, {
       'modelo': '',
       'sistema': '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
       'app_version': appVersion,
       'id_instalacion': instalacion,
+      'zona': ?zona,
     });
     final token = r['token'];
     if (token is! String || token.isEmpty) throw ApiError('servidor', 'El servidor no entregó el acceso.');
@@ -340,6 +347,95 @@ class Motor extends ChangeNotifier {
     }
   }
 
+  // ---------------------------------------------------------------- tickets
+
+  static const _maxTicketsGuardados = 60;
+
+  /// Pedidos, cobros y devoluciones del celular (los más recientes primero), para imprimir o compartir su ticket.
+  Future<List<Operacion>> operacionesConTicket({int? visitaId, int limite = 80}) async {
+    final ops = await cola?.conTicket(tiposConTicket.keys, limite: visitaId == null ? limite : 500) ?? const [];
+    if (visitaId == null) return ops;
+    return ops.where((o) => o.datos['visita_id'] == visitaId).take(limite).toList();
+  }
+
+  /// El ticket de una operación de la cola. Lo arma Odoo al papel de la ruta (58 u 80 mm); si la operación aún no
+  /// sube, primero sincroniza. Sin señal se reimprime el último que bajó (el PDF siempre necesita señal).
+  Future<Ticket> ticket(String uuid, {bool pdf = false}) async {
+    var op = await cola?.buscar(uuid);
+    if (op == null) throw ApiError('datos', 'Esa operación ya no está en el celular.');
+    final tipo = tiposConTicket[op.tipo];
+    if (tipo == null) throw ApiError('datos', 'Esa operación no tiene ticket.');
+    if (op.estado == EstadoCola.pendiente) {
+      await sincronizar();
+      op = await cola!.buscar(uuid) ?? op;
+    }
+    final guardados = ((await base!.leer('tickets')) as Map?)?.cast<String, Object?>() ?? <String, Object?>{};
+    final guardado = guardados[uuid];
+    switch (op.estado) {
+      case EstadoCola.pendiente:
+        throw ApiError('sin_senal',
+            'El ticket sale en cuanto ${nombreTipoTicket[op.tipo]?.toLowerCase() ?? 'la operación'} suba a Odoo. '
+                'Está guardado en el celular; intente de nuevo donde haya señal.');
+      case EstadoCola.rechazado:
+      case EstadoCola.error:
+        throw ApiError('datos', 'Odoo no aceptó esta operación: no tiene ticket.');
+    }
+    final id = op.resultado?['id'];
+    if (id is! int) throw ApiError('datos', 'Odoo no devolvió el documento de esta operación.');
+    try {
+      final t = Ticket.desdeJson(await api!.ticket(tipo, id, pdf: pdf));
+      guardados
+        ..remove(uuid)
+        ..[uuid] = t.paraGuardar();
+      while (guardados.length > _maxTicketsGuardados) {
+        guardados.remove(guardados.keys.first);
+      }
+      await base!.escribir('tickets', guardados);
+      return t;
+    } on ApiError catch (e) {
+      if (e.status == 404) throw ApiError('servidor', 'Odoo aún no saca tickets: pida que actualicen Venta en ruta.', 404);
+      rethrow;
+    } on SinSenal {
+      if (!pdf && guardado is Map) return Ticket.desdeJson(guardado);
+      throw ApiError('sin_senal', pdf
+          ? 'Necesita señal para compartir el ticket en PDF.'
+          : 'Necesita señal para sacar el ticket la primera vez. Después se puede reimprimir sin señal.');
+    }
+  }
+
+  /// La impresora Bluetooth que eligió el vendedor (se guarda en el celular).
+  Future<Impresora?> impresora() async => Impresora.desdeJson(await base?.leer('impresora'));
+
+  Future<void> elegirImpresora(Impresora? impresora) async {
+    if (impresora == null) {
+      await base?.borrarDato('impresora');
+    } else {
+      await base?.escribir('impresora', impresora.aJson());
+    }
+  }
+
+  /// La impresora muestra bien los acentos y la ñ (si no, se imprimen sin acento).
+  Future<bool> ticketConAcentos() async => (await base?.leer('ticket_acentos')) != false;
+
+  Future<void> elegirTicketConAcentos(bool si) async {
+    await base?.escribir('ticket_acentos', si);
+  }
+
+  /// Al guardar un pedido, cobro o devolución, preguntar si imprime o comparte el ticket.
+  Future<bool> preguntarTicket() async => (await base?.leer('ticket_preguntar')) != false;
+
+  Future<void> elegirPreguntarTicket(bool si) async {
+    await base?.escribir('ticket_preguntar', si);
+  }
+
+  /// Manda el ticket a la impresora Bluetooth elegida.
+  Future<void> imprimir(Ticket ticket) async {
+    final i = await impresora();
+    if (i == null) throw ApiError('impresora', 'Primero elija la impresora.');
+    if (plataforma == null) throw ApiError('datos', 'Este celular no puede imprimir.');
+    await plataforma!.imprimir(i.direccion, escPos(ticket.texto, acentos: await ticketConAcentos(), ancho: ticket.ancho));
+  }
+
   // ---------------------------------------------------------------- ubicación
 
   /// De dónde sale la ubicación del celular (en pruebas, una fija o ninguna).
@@ -406,6 +502,7 @@ class Motor extends ChangeNotifier {
   Future<void> tomarPunto({required Duration cada, int metros = 100}) async {
     final p = await ubicador?.actual();
     if (p == null || _recorridoJornada == null) return;
+    _ultimaPosicion = p;
     final u = _ultimoPunto;
     final toca =
         u == null || p.momento.difference(u.momento) >= cada || distanciaM(u.lat, u.lon, p.lat, p.lon) >= metros;
@@ -465,7 +562,60 @@ class Motor extends ChangeNotifier {
     _recorrido = null;
     unawaited(enviarPuntos().catchError((_) {}));
     _recorridoJornada = null;
+    detenerEnVivo();
   }
+
+  // ---------------------------------------------------------------- en vivo
+
+  /// Cada cuántos segundos manda Odoo que vaya la posición en el latido (0: no mandarla). Llega en cada latido.
+  int posicionCada = 0;
+
+  Timer? _enVivo;
+  int? _enVivoJornada;
+  Posicion? _ultimaPosicion;
+
+  /// La posición viaja en el latido solo con la app abierta, la jornada en ruta y el seguimiento de Odoo.
+  bool get enVivo => _enVivo != null;
+
+  /// Con la app abierta y la jornada en ruta, manda la posición en un latido cada [posicionCada] segundos para que
+  /// la oficina vea al vendedor en el panel "En vivo". Se detiene al salir de la app o al cerrar la jornada.
+  void iniciarEnVivo(int jornadaId) {
+    if (_enVivo != null && _enVivoJornada == jornadaId) return;
+    detenerEnVivo();
+    if (posicionCada <= 0 || ubicador == null || !seguimiento) return;
+    _enVivoJornada = jornadaId;
+    _enVivo = Timer.periodic(Duration(seconds: math.max(posicionCada, 15)), (_) => latidoEnVivo());
+  }
+
+  void detenerEnVivo() {
+    _enVivo?.cancel();
+    _enVivo = null;
+    _enVivoJornada = null;
+  }
+
+  /// Un latido con la posición (pública para las pruebas). Si ya hay una sincronización en curso no se encima: esa
+  /// misma lleva la posición.
+  Future<void> latidoEnVivo() async {
+    if (_enVivoJornada == null || _enCurso != null) return;
+    final p = await ubicador?.actual();
+    if (p != null) _ultimaPosicion = p;
+    await sincronizar(soloLatido: true);
+  }
+
+  /// La posición para el latido, si el envío en vivo está activo y es reciente.
+  Map<String, Object?>? _posicionParaLatido() {
+    final p = _ultimaPosicion;
+    if (_enVivo == null || p == null) return null;
+    final limite = Duration(seconds: math.max(posicionCada * 2, 120));
+    return reloj().difference(p.momento).abs() > limite ? null : p.paraOdoo();
+  }
+
+  // ---------------------------------------------------------------- zona horaria
+
+  String? _zona;
+
+  /// Zona horaria del celular (IANA). Odoo la usa para saber qué día es para el vendedor.
+  Future<String?> zonaCelular() async => _zona ??= await plataforma?.zona();
 
   bool get grabandoRecorrido => _recorrido != null;
 
@@ -476,6 +626,11 @@ class Motor extends ChangeNotifier {
     final id = ruta.jornadaEnRuta();
     final mapa = id == null ? const {} : ruta.mapa(id);
     seguimiento = id != null && ruta.seguimiento(id);
+    if (id != null && seguimiento && posicionCada > 0) {
+      iniciarEnVivo(id);
+    } else {
+      detenerEnVivo();
+    }
     final cada = (mapa['punto_cada_s'] as num?)?.toInt() ?? 0;
     if (id == null || cada <= 0 || !seguimiento) {
       if (_recorrido != null) detenerRecorrido();
@@ -567,6 +722,7 @@ class Motor extends ChangeNotifier {
   void dispose() {
     _vigia?.cancel();
     _recorrido?.cancel();
+    _enVivo?.cancel();
     super.dispose();
   }
 
@@ -575,19 +731,23 @@ class Motor extends ChangeNotifier {
   /// Latido, subir la cola y bajar lo que cambió. Sin señal no hace nada malo: todo queda para después.
   ///
   /// Si ya hay una sincronización en curso, devuelve esa misma (no se encima otra).
-  Future<void> sincronizar({bool completo = false}) {
+  ///
+  /// Con [soloLatido] (la posición en vivo) solo manda el latido, salvo que traiga comandos del supervisor o haya algo
+  /// por subir: entonces hace la sincronización completa.
+  Future<void> sincronizar({bool completo = false, bool soloLatido = false}) {
     if (api == null || base == null) return Future.value();
-    return _enCurso ??= _sincronizar(completo).whenComplete(() => _enCurso = null);
+    return _enCurso ??= _sincronizar(completo, soloLatido).whenComplete(() => _enCurso = null);
   }
 
   Future<void>? _enCurso;
 
-  Future<void> _sincronizar(bool completo) async {
-    sincronizando = true;
+  Future<void> _sincronizar(bool completo, [bool soloLatido = false]) async {
+    sincronizando = !soloLatido;
     ultimoError = null;
     notifyListeners();
     try {
       final comandos = await _latido();
+      if (soloLatido && comandos.isEmpty && !completo && await cola!.contarPendientes() == 0) return;
       var resincronizar = completo;
       var borrar = false;
       for (final c in comandos) {
@@ -633,11 +793,15 @@ class Motor extends ChangeNotifier {
 
   Future<List<Map>> _latido() async {
     final hechos = ((_estado['comandos_hechos'] as List?) ?? const []).cast<Object?>();
+    final zona = await zonaCelular();
+    final posicion = _posicionParaLatido();
     final r = await api!.latido({
       'app_version': appVersion,
       'cola_pendiente': await cola!.contarPendientes(),
       'ultima_sync': _estado['ultima_sync'],
       'comandos_hechos': hechos,
+      'zona': ?zona,
+      'posicion': ?posicion,
     });
     noAutorizado = false;
     _ultimaConexion = reloj();
@@ -651,6 +815,8 @@ class Motor extends ChangeNotifier {
       ..['actualizacion'] = r['actualizacion']
       ..['bloqueado'] = r['estado'] == 'bloqueado';
     if (r['trabajar_hasta'] is String) _estado['trabajar_hasta'] = r['trabajar_hasta'];
+    posicionCada = (r['posicion_cada_s'] as num?)?.toInt() ?? 0;
+    if (posicionCada <= 0) detenerEnVivo();
     if (r.containsKey('pin')) {
       _estado['pin'] = r['pin'];
       if (r['pin'] == null || r['pin'] == false) desbloqueado = true;

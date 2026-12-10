@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -8,6 +9,8 @@ import 'package:odai_ruta/src/api.dart';
 import 'package:odai_ruta/src/base_local.dart';
 import 'package:odai_ruta/src/motor.dart';
 import 'package:odai_ruta/src/pin.dart';
+import 'package:odai_ruta/src/ticket.dart';
+import 'package:odai_ruta/src/ubicacion.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Un Odoo de mentira con las mismas respuestas que odai_ruta_movil.
@@ -22,6 +25,9 @@ class OdooFalso {
   String catalogoMarca = 'm1';
   String versionImagen = '';
   String? cookie;
+  Map<String, Object?>? emparejarCuerpo;
+  int posicionCada = 0;
+  Map<String, Object?>? ultimoTicket;
 
   late final cliente = MockClient((peticion) async {
     if (!conSenal) throw http.ClientException('sin red');
@@ -37,6 +43,7 @@ class OdooFalso {
     Map<String, Object?> r;
     switch (ruta.split('/').last) {
       case 'emparejar':
+        emparejarCuerpo = cuerpo;
         r = cuerpo['codigo'] == 'bueno'
             ? json({
                 'token': 'tok',
@@ -60,6 +67,7 @@ class OdooFalso {
                   'hash': pbkdf2Sha256Hex('4821', '00112233445566778899aabbccddeeff', 1000), 'iteraciones': 1000},
                 'licencia': {'nivel': 'ok', 'mensaje': ''},
                 'version_minima': '1.0.0',
+                'posicion_cada_s': posicionCada,
               });
       case 'subir':
         final resultados = <Map>[];
@@ -96,6 +104,17 @@ class OdooFalso {
           'facturas': {},
           'motivos': [],
           'marcas': {'catalogo': catalogoMarca, 'precios': 'p1'},
+        });
+      case 'ticket':
+        ultimoTicket = cuerpo;
+        r = json({
+          'tipo': cuerpo['tipo'],
+          'id': cuerpo['id'],
+          'nombre': 'PV-0001.pdf',
+          'ancho': 32,
+          'papel_mm': 58,
+          'texto': ['ODAI', 'Pedido PV/0001', 'Total \$100.00', 'Entregó        Recibió'],
+          if (cuerpo['pdf'] == true) 'pdf': base64Encode([37, 80, 68, 70]),
         });
       case 'pin':
         r = json({'pin': {'sal': cuerpo['sal'], 'hash': cuerpo['hash'], 'iteraciones': 1000, 'temporal': false}});
@@ -330,4 +349,134 @@ void main() {
     odoo.conSenal = false;
     await expectLater(motor.cambiarPin('2468'), throwsA(isA<ApiError>()));
   });
+
+  test('zona horaria del celular al emparejar y en cada latido', () async {
+    final plataforma = PlataformaFalsa();
+    final motor = Motor(
+      almacen: almacen,
+      abrirBase: (_) async => BaseLocal(await databaseFactoryFfi.openDatabase(inMemoryDatabasePath,
+          options: OpenDatabaseOptions(version: 1, onCreate: BaseLocal.crearTablas, singleInstance: false))),
+      crearApi: (url, db, token) => Api(url: url, db: db, token: token, cliente: odoo.cliente),
+      reloj: () => ahora,
+      plataforma: plataforma,
+    );
+    await motor.iniciar();
+    await motor.emparejar(qr);
+    await motor.sincronizar();
+    expect((odoo.emparejarCuerpo!['dispositivo'] as Map)['zona'], 'America/Tijuana');
+    expect(odoo.ultimoLatido!['zona'], 'America/Tijuana');
+    // Sin plataforma (o sin zona) no se manda.
+    final otro = nuevoMotor();
+    await otro.iniciar();
+    await otro.emparejar(qr);
+    await otro.sincronizar();
+    expect(odoo.ultimoLatido!.containsKey('zona'), isFalse);
+  });
+
+  test('posición en vivo: va en el latido cada posicion_cada_s, solo con el envío activo', () async {
+    final motor = nuevoMotor()..ubicador = UbicadorQuieto(Posicion(32.5, -117.0, precision: 8, capturada: ahora));
+    await motor.iniciar();
+    await motor.emparejar(qr);
+    await motor.sincronizar();
+    expect(motor.posicionCada, 0);
+    motor.seguimiento = true;
+    motor.iniciarEnVivo(3);
+    expect(motor.enVivo, isFalse, reason: 'Odoo no pidió posición (sin seguimiento)');
+    odoo.posicionCada = 30;
+    await motor.sincronizar();
+    expect(motor.posicionCada, 30);
+    expect(odoo.ultimoLatido!.containsKey('posicion'), isFalse, reason: 'Aún no está en vivo');
+    motor.iniciarEnVivo(3);
+    expect(motor.enVivo, isTrue);
+    odoo.llamadas.clear();
+    await motor.latidoEnVivo();
+    expect((odoo.ultimoLatido!['posicion'] as Map)['lat'], 32.5);
+    expect(odoo.llamadas, ['latido'], reason: 'Sin comandos ni pendientes: solo el latido, no baja nada');
+    // Con algo por subir, el latido en vivo también lo sube.
+    await motor.cola!.agregar('sin_venta', {'visita_id': 1, 'motivo_id': 1});
+    odoo.llamadas.clear();
+    await motor.latidoEnVivo();
+    expect(odoo.llamadas, containsAll(['latido', 'subir']));
+    // Odoo deja de pedirla: se detiene.
+    odoo.posicionCada = 0;
+    await motor.sincronizar();
+    expect(motor.enVivo, isFalse);
+    await motor.sincronizar();
+    expect(odoo.ultimoLatido!.containsKey('posicion'), isFalse);
+  });
+
+  test('ticket: sale de Odoo al subir, se reimprime sin señal y el PDF pide señal', () async {
+    final plataforma = PlataformaFalsa();
+    final motor = Motor(
+      almacen: almacen,
+      abrirBase: (_) async => BaseLocal(await databaseFactoryFfi.openDatabase(inMemoryDatabasePath,
+          options: OpenDatabaseOptions(version: 1, onCreate: BaseLocal.crearTablas, singleInstance: false))),
+      crearApi: (url, db, token) => Api(url: url, db: db, token: token, cliente: odoo.cliente),
+      reloj: () => ahora,
+      plataforma: plataforma,
+    );
+    await motor.iniciar();
+    await motor.emparejar(qr);
+    await motor.sincronizar();
+    odoo.conSenal = false;
+    final pedido = await motor.registrar('pedido', {'visita_id': 1, 'total': 100});
+    final cobro = await motor.registrar('anticipo', {'visita_id': 1, 'monto': 100, 'pedido_uuid': pedido});
+    await motor.registrar('sin_venta', {'visita_id': 2, 'motivo_id': 1});
+    await expectLater(motor.ticket(pedido), throwsA(isA<ApiError>().having((e) => e.codigo, 'codigo', 'sin_senal')));
+    final lista = await motor.operacionesConTicket();
+    expect(lista.map((o) => o.uuid), [cobro, pedido], reason: 'Solo pedidos, cobros y devoluciones; el último arriba');
+    expect(await motor.operacionesConTicket(visitaId: 2), isEmpty);
+    odoo.conSenal = true;
+    final t = await motor.ticket(pedido);
+    expect(odoo.ultimoTicket, {'tipo': 'pedido', 'id': 1, 'pdf': false});
+    expect(t.texto.first, 'ODAI');
+    expect(t.ancho, 32);
+    await motor.ticket(cobro);
+    expect(odoo.ultimoTicket!['tipo'], 'cobro', reason: 'El cobro al vender sale como ticket de cobro');
+    // Imprimir: primero hay que elegir la impresora.
+    await expectLater(motor.imprimir(t), throwsA(isA<ApiError>()));
+    await motor.elegirImpresora(const Impresora('PT-210', '00:11:22:33:44:55'));
+    await motor.imprimir(t);
+    expect(plataforma.impreso.keys.single, '00:11:22:33:44:55');
+    expect(plataforma.impreso.values.single.sublist(0, 2), [0x1B, 0x40]);
+    // Sin señal: se reimprime el que ya bajó; el PDF no.
+    odoo.conSenal = false;
+    expect((await motor.ticket(pedido)).texto, t.texto);
+    await expectLater(motor.ticket(pedido, pdf: true), throwsA(isA<ApiError>()));
+    odoo.conSenal = true;
+    final conPdf = await motor.ticket(pedido, pdf: true);
+    expect(conPdf.pdf, [37, 80, 68, 70]);
+    expect(conPdf.nombre, 'PV-0001.pdf');
+    // Preferencias del ticket.
+    expect(await motor.preguntarTicket(), isTrue);
+    await motor.elegirPreguntarTicket(false);
+    expect(await motor.preguntarTicket(), isFalse);
+    await motor.elegirTicketConAcentos(false);
+    expect(await motor.ticketConAcentos(), isFalse);
+  });
+}
+
+class UbicadorQuieto implements Ubicador {
+  UbicadorQuieto(this.posicion);
+
+  final Posicion posicion;
+
+  @override
+  Future<Posicion?> actual() async => posicion;
+}
+
+class PlataformaFalsa implements Plataforma {
+  final impreso = <String, Uint8List>{};
+
+  @override
+  Future<String?> zona() async => 'America/Tijuana';
+
+  @override
+  Future<List<Impresora>> impresoras() async => const [Impresora('PT-210', '00:11:22:33:44:55')];
+
+  @override
+  Future<void> imprimir(String direccion, Uint8List bytes) async => impreso[direccion] = bytes;
+
+  @override
+  Future<void> compartirPdf(String nombre, Uint8List pdf, {bool whatsapp = true}) async {}
 }
