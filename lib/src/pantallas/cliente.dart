@@ -97,6 +97,8 @@ class _PantallaClienteState extends State<PantallaCliente> {
     final sinVenta = ruta.bloqueoTotal(v);
     final vende = !reparto && !sinVenta;
     final motivoCredito = '${credito['mensaje'] ?? ''}'.trim();
+    // Sin el módulo de crédito en Odoo no se muestra nada de crédito (Odoo manda activo: false).
+    final conCredito = credito['activo'] != false;
     final tema = Theme.of(context);
     final pedidos = ((v['pedidos'] as List?) ?? const []).whereType<Map>().toList();
     return Scaffold(
@@ -172,21 +174,25 @@ class _PantallaClienteState extends State<PantallaCliente> {
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Text('Crédito', style: tema.textTheme.titleSmall),
-                  if (credito['estado'] == 'block') ...[
+                  Text(conCredito ? 'Crédito' : 'Cuenta', style: tema.textTheme.titleSmall),
+                  if (conCredito && credito['estado'] == 'block') ...[
                     const SizedBox(width: 8),
                     const Icon(Icons.credit_card_off, size: 18, color: rojoOdai),
                     const Text(' Bloqueado', style: TextStyle(color: rojoOdai, fontWeight: FontWeight.w700)),
                   ],
                 ]),
-                Text(credito['a_credito'] == true
-                    ? (disponible == null
-                        ? 'Sin límite'
-                        : 'Para vender ${moneda((disponible as num) - enCola)}')
-                    : 'Solo de contado'),
-                if ((credito['vencido'] as num? ?? 0) > 0) Text('Vencido ${moneda(credito['vencido'] as num)}'),
+                if (conCredito)
+                  Text(credito['a_credito'] == true
+                      ? (disponible == null
+                          ? 'Sin límite'
+                          : 'Para vender ${moneda((disponible as num) - enCola)}')
+                      : 'Solo de contado')
+                else if (credito['a_credito'] != true)
+                  const Text('Solo de contado'),
+                if (conCredito && (credito['vencido'] as num? ?? 0) > 0)
+                  Text('Vencido ${moneda(credito['vencido'] as num)}'),
                 // Por qué no tiene crédito (o por qué está bloqueado).
-                if (motivoCredito.isNotEmpty)
+                if (conCredito && motivoCredito.isNotEmpty)
                   Text('Motivo: $motivoCredito', key: const ValueKey('motivo_credito'))
                 else if (credito['a_credito'] != true)
                   Text(

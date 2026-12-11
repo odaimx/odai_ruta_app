@@ -85,4 +85,45 @@ void main() {
     expect(find.byKey(const ValueKey('saldos')), findsOneWidget);
     expect(find.text('Disponible:  '), findsOneWidget);
   });
+
+  testWidgets('sin el módulo de crédito en Odoo no aparece nada de crédito', (tester) async {
+    late Motor motor;
+    await tester.runAsync(() async {
+      final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath,
+          options: OpenDatabaseOptions(version: 1, onCreate: BaseLocal.crearTablas, singleInstance: false));
+      final base = BaseLocal(db);
+      motor = Motor(almacen: AlmacenEnMemoria(), abrirBase: (_) async => base);
+      motor.base = base;
+      motor.cola = Cola(base);
+      await base.escribirVarios({
+        'jornadas': [
+          {
+            'jornada': {'id': 3, 'ruta': 'Ruta Norte', 'state': 'abierta'},
+            'config': {'moneda': {'symbol': r'$', 'position': 'before', 'decimals': 2}},
+            'visitas': [
+              {
+                'id': 10, 'cliente': 'Lupita', 'estado': 'pendiente', 'secuencia': 1,
+                'credito': {'estado': 'allowed', 'a_credito': true, 'activo': false, 'disponible_ruta': null},
+              },
+            ],
+          }
+        ],
+      });
+    });
+    tester.view.physicalSize = const Size(900, 2000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: PantallaRuta(motor: motor, jornadaId: 3)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lupita'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('saldos')), findsOneWidget);
+    expect(find.text('Disponible:  '), findsNothing);
+    expect(find.text('Sin límite'), findsNothing);
+    expect(find.text('Por cobrar:  '), findsOneWidget);
+  });
 }
