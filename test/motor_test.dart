@@ -201,19 +201,46 @@ void main() {
     expect((odoo.ultimaBajada!['desde'] as Map)['catalogo'], 'm1');
   });
 
-  test('cinco PIN equivocados bloquean hasta tener señal', () async {
+  test('PIN equivocado: espera creciente, la señal no lo borra y al máximo Odoo decide', () async {
     final motor = nuevoMotor();
     await motor.iniciar();
     await motor.emparejar(qr);
     await motor.sincronizar();
     for (var i = 0; i < maxIntentosPin; i++) {
+      expect(await motor.desbloquear('0000'), isFalse);
+    }
+    expect(motor.esperaPin, const Duration(minutes: 1));
+    expect(await motor.desbloquear('4821'), isFalse, reason: 'Durante la espera no deja intentar (ni el correcto)');
+    expect(motor.intentosPin, maxIntentosPin, reason: 'El intento en espera no cuenta');
+    await motor.sincronizar();
+    await motor.sincronizar();
+    expect(odoo.ultimoLatido!['pin_fallas'], maxIntentosPin, reason: 'Odoo se entera de las fallas');
+    expect(motor.intentosPin, maxIntentosPin, reason: 'La señal ya no borra las fallas');
+    ahora = ahora.add(const Duration(minutes: 1, seconds: 1));
+    expect(await motor.desbloquear('0000'), isFalse);
+    expect(motor.esperaPin, const Duration(minutes: 2));
+    // Sigue fallando hasta el máximo: queda bloqueado y ya no deja intentar.
+    while (!motor.bloqueoPin) {
+      ahora = ahora.add(const Duration(minutes: 31));
       await motor.desbloquear('0000');
     }
-    expect(motor.bloqueoPin, isTrue);
+    expect(motor.intentosPin, pinFallasMaxPorOmision);
+    ahora = ahora.add(const Duration(hours: 5));
     expect(await motor.desbloquear('4821'), isFalse);
+    // El supervisor lo desbloquea en Odoo: llega el comando y vuelve a dejar intentar.
+    odoo.comandos = [{'id': 9, 'tipo': 'desbloquear'}];
+    await motor.sincronizar();
     await motor.sincronizar();
     expect(motor.bloqueoPin, isFalse);
     expect(await motor.desbloquear('4821'), isTrue);
+    expect(motor.intentosPin, 0);
+  });
+
+  test('espera tras fallas de PIN', () {
+    expect([for (var f = 0; f <= 10; f++) esperaTrasFallas(f).inMinutes], [0, 0, 0, 0, 0, 1, 2, 5, 15, 30, 30]);
+    expect(pinFacil('123456'), isTrue);
+    expect(pinFacil('777777'), isTrue);
+    expect(pinFacil('492817'), isFalse);
   });
 
   test('la señal vuelve a verde sola cuando regresa la conexión', () async {
@@ -365,6 +392,12 @@ void main() {
     await motor.sincronizar();
     expect((odoo.emparejarCuerpo!['dispositivo'] as Map)['zona'], 'America/Tijuana');
     expect(odoo.ultimoLatido!['zona'], 'America/Tijuana');
+    expect(odoo.ultimoLatido!['bateria'], 0.42);
+    // Lo capturado sin señal lleva desde cuándo no hay comunicación.
+    final uuid = await motor.registrar('cobro', {'visita_id': 1, 'monto': 5, 'sin_senal': true});
+    expect((await motor.cola!.buscar(uuid))!.datos['sin_senal_desde'], isA<String>());
+    final otraOp = await motor.registrar('cobro', {'visita_id': 1, 'monto': 5, 'sin_senal': false});
+    expect((await motor.cola!.buscar(otraOp))!.datos.containsKey('sin_senal_desde'), isFalse);
     // Sin plataforma (o sin zona) no se manda.
     final otro = nuevoMotor();
     await otro.iniciar();
@@ -422,7 +455,11 @@ void main() {
     final pedido = await motor.registrar('pedido', {'visita_id': 1, 'total': 100});
     final cobro = await motor.registrar('anticipo', {'visita_id': 1, 'monto': 100, 'pedido_uuid': pedido});
     await motor.registrar('sin_venta', {'visita_id': 2, 'motivo_id': 1});
-    await expectLater(motor.ticket(pedido), throwsA(isA<ApiError>().having((e) => e.codigo, 'codigo', 'sin_senal')));
+    // Sin señal sale un ticket provisional armado en el celular.
+    final provisional = await motor.ticket(pedido);
+    expect(provisional.provisional, isTrue);
+    expect(provisional.texto, contains(contains('TICKET PROVISIONAL')));
+    await expectLater(motor.ticket(pedido, pdf: true), throwsA(isA<ApiError>()));
     final lista = await motor.operacionesConTicket();
     expect(lista.map((o) => o.uuid), [cobro, pedido], reason: 'Solo pedidos, cobros y devoluciones; el último arriba');
     expect(await motor.operacionesConTicket(visitaId: 2), isEmpty);
@@ -479,4 +516,15 @@ class PlataformaFalsa implements Plataforma {
 
   @override
   Future<void> compartirPdf(String nombre, Uint8List pdf, {bool whatsapp = true}) async {}
+
+  @override
+  Future<void> compartirTexto(String texto, {bool whatsapp = true}) async {}
+
+  @override
+  Future<double?> bateria() async => 0.42;
+
+  bool segundoPlano = false;
+
+  @override
+  Future<bool> seguimientoEnSegundoPlano(bool prender) async => segundoPlano = prender;
 }

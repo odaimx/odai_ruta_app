@@ -50,14 +50,16 @@ class _HojaTicketState extends State<_HojaTicket> {
     });
   }
 
-  Future<void> _hacer(String que, Future<void> Function() accion) async {
+  Future<void> _hacer(String que, Future<String?> Function() accion) async {
     setState(() {
       _haciendo = que;
       _error = null;
     });
     try {
-      await accion();
-      if (mounted) Navigator.pop(context);
+      final aviso = await accion();
+      if (!mounted) return;
+      if (aviso != null) avisar(context, aviso);
+      Navigator.pop(context);
     } catch (e) {
       if (mounted) setState(() => _error = textoError(e));
     } finally {
@@ -75,14 +77,27 @@ class _HojaTicketState extends State<_HojaTicket> {
     await _hacer('imprimir', () async {
       final t = await widget.motor.ticket(widget.uuid);
       await widget.motor.imprimir(t);
+      return t.provisional
+          ? 'Sin señal: se imprimió un ticket provisional. El definitivo sale cuando suba a Odoo.'
+          : null;
     });
   }
 
   Future<void> _compartir() => _hacer('compartir', () async {
-    final t = await widget.motor.ticket(widget.uuid, pdf: true);
-    final pdf = t.pdf;
-    if (pdf == null) throw ApiError('datos', 'Odoo no mandó el PDF.');
-    await widget.motor.plataforma?.compartirPdf(t.nombre, pdf);
+    final plataforma = widget.motor.plataforma;
+    try {
+      final t = await widget.motor.ticket(widget.uuid, pdf: true);
+      final pdf = t.pdf;
+      if (pdf == null) throw ApiError('datos', 'Odoo no mandó el PDF.');
+      await plataforma?.compartirPdf(t.nombre, pdf);
+      return null;
+    } on ApiError catch (e) {
+      if (e.codigo != 'sin_senal') rethrow;
+      // Sin señal no hay PDF: se manda el ticket como texto (el último de Odoo o el provisional).
+      final t = await widget.motor.ticket(widget.uuid);
+      await plataforma?.compartirTexto(t.texto.join('\n'));
+      return t.provisional ? 'Sin señal: se compartió un ticket provisional en texto.' : 'Sin señal: se compartió en texto.';
+    }
   });
 
   @override

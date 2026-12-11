@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
@@ -60,6 +61,23 @@ class MainActivity : FlutterActivity() {
                         resultado.error("datos", "Falta el PDF", null)
                     } else {
                         compartir(nombre, pdf, llamada.argument<Boolean>("whatsapp") ?: true, resultado)
+                    }
+                }
+                "compartir_texto" -> {
+                    val texto = llamada.argument<String>("texto") ?: ""
+                    compartirTexto(texto, llamada.argument<Boolean>("whatsapp") ?: true, resultado)
+                }
+                "bateria" -> {
+                    val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+                    val nivel = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+                    resultado.success(if (nivel in 0..100) nivel / 100.0 else -1.0)
+                }
+                "segundo_plano" -> {
+                    if (llamada.argument<Boolean>("prender") == true) {
+                        resultado.success(ServicioSeguimiento.prender(this))
+                    } else {
+                        ServicioSeguimiento.apagar(this)
+                        resultado.success(false)
                     }
                 }
                 else -> resultado.notImplemented()
@@ -203,6 +221,29 @@ class MainActivity : FlutterActivity() {
                 type = "application/pdf"
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            if (whatsapp) {
+                for (paquete in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+                    val directo = Intent(intento).setPackage(paquete)
+                    if (directo.resolveActivity(packageManager) != null) {
+                        startActivity(directo)
+                        resultado.success("ok")
+                        return
+                    }
+                }
+            }
+            startActivity(Intent.createChooser(intento, "Compartir ticket"))
+            resultado.success("ok")
+        } catch (e: Exception) {
+            resultado.error("compartir", "No se pudo compartir el ticket.", null)
+        }
+    }
+
+    private fun compartirTexto(texto: String, whatsapp: Boolean, resultado: MethodChannel.Result) {
+        try {
+            val intento = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, texto)
             }
             if (whatsapp) {
                 for (paquete in listOf("com.whatsapp", "com.whatsapp.w4b")) {

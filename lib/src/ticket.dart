@@ -14,13 +14,23 @@ const nombreTipoTicket = {'pedido': 'Pedido', 'cobro': 'Cobro', 'anticipo': 'Cob
 /// El ticket que arma Odoo: renglones listos para la impresora térmica (32 caracteres en 58 mm, 48 en 80 mm) y,
 /// si se pidió, el PDF para compartir.
 class Ticket {
-  const Ticket({required this.nombre, required this.texto, this.ancho = 32, this.papelMm = 58, this.pdf});
+  const Ticket({
+    required this.nombre,
+    required this.texto,
+    this.ancho = 32,
+    this.papelMm = 58,
+    this.pdf,
+    this.provisional = false,
+  });
 
   final String nombre;
   final List<String> texto;
   final int ancho;
   final int papelMm;
   final Uint8List? pdf;
+
+  /// Armado en el celular sin señal (sin folio de Odoo).
+  final bool provisional;
 
   static Ticket desdeJson(Map json) => Ticket(
     nombre: '${json['nombre'] ?? 'ticket.pdf'}',
@@ -117,6 +127,15 @@ abstract class Plataforma {
 
   /// Comparte el PDF; con [whatsapp] lo abre directo en WhatsApp si está instalado.
   Future<void> compartirPdf(String nombre, Uint8List pdf, {bool whatsapp = true});
+
+  /// Comparte texto (el ticket provisional sin señal), directo en WhatsApp si está instalado.
+  Future<void> compartirTexto(String texto, {bool whatsapp = true});
+
+  /// Nivel de la batería de 0 a 1, o null si no se pudo leer.
+  Future<double?> bateria();
+
+  /// Prende o apaga el aviso fijo que deja seguir la jornada con la app en segundo plano. Devuelve si quedó prendido.
+  Future<bool> seguimientoEnSegundoPlano(bool prender);
 }
 
 class PlataformaAndroid implements Plataforma {
@@ -157,4 +176,27 @@ class PlataformaAndroid implements Plataforma {
   @override
   Future<void> compartirPdf(String nombre, Uint8List pdf, {bool whatsapp = true}) =>
       _llamar<String>('compartir', {'nombre': nombre, 'pdf': pdf, 'whatsapp': whatsapp});
+
+  @override
+  Future<void> compartirTexto(String texto, {bool whatsapp = true}) =>
+      _llamar<String>('compartir_texto', {'texto': texto, 'whatsapp': whatsapp});
+
+  @override
+  Future<double?> bateria() async {
+    try {
+      final b = await _llamar<double>('bateria');
+      return b == null || b < 0 ? null : b;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool> seguimientoEnSegundoPlano(bool prender) async {
+    try {
+      return await _llamar<bool>('segundo_plano', {'prender': prender}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }

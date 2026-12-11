@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:odai_ruta/src/ticket.dart';
+import 'package:odai_ruta/src/ticket_local.dart';
 
 void main() {
   test('ESC/POS: inicia, PC850, un renglón por línea, avanza y corta', () {
@@ -30,5 +31,10 @@ void main() {
     expect(Impresora.desdeJson({'nombre': 'PT-210', 'direccion': 'AA:BB'})!.direccion, 'AA:BB');
     expect(Impresora.desdeJson({'nombre': 'x'}), isNull);
     expect(tiposConTicket['anticipo'], 'cobro');
+  });
+
+  test('centrar en columnas para las firmas', () {
+    expect(centroEn('Recibió', 15), '    Recibió    ');
+    expect(centroEn('x' * 20, 5), 'xxxxx');
   });
 }
