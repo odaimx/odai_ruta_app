@@ -72,6 +72,7 @@ Cada versión nueva se publica sola en **Releases** (https://github.com/odaimx/o
 
 | Versión | Fecha | Notas |
 |---|---|---|
+| 1.0.31 | 2026-12-10 | Si Odoo no tiene el módulo de crédito (manda `credito.activo: false`), la ficha y el pedido no muestran nada de crédito: sin "Disponible", "Sin límite" ni motivos; el cliente nuevo de ruta sigue "Solo de contado". |
 | 1.0.30 | 2026-12-10 | PIN: espera creciente, las fallas van a Odoo y al máximo bloquea hasta que el supervisor libere; PIN propio de 6 números. Ticket provisional sin señal (impreso o por WhatsApp en texto). Batería en el latido. Seguir en segundo plano con aviso fijo si la oficina lo activa. "Sin señal" con desde cuándo. APK verificado con SHA-256. Limpieza diaria de la cola. Requiere Venta en ruta 20.0.1.14.0. |
 | 1.0.29 | 2026-12-10 | Ticket de pedido, cobro y devolución: imprimir en impresora térmica Bluetooth (58 u 80 mm) o compartir el PDF por WhatsApp; se reimprime sin señal. Posición en vivo en el latido para el panel "En vivo" de Odoo. La zona horaria del celular va a Odoo. Requiere Venta en ruta 20.0.1.13.0. |
 | 1.0.28 | 2026-12-06 | El logo de ODAI de la cabecera solo en el inicio; las demás pantallas usan ese espacio para el título. |

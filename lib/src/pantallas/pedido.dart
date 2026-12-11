@@ -722,6 +722,8 @@ class _PantallaPedidoState extends State<PantallaPedido> {
     final piezas = _lineas.length;
     final credito = (v['credito'] as Map?) ?? const {};
     final disponible = credito['disponible_ruta'];
+    // Sin el módulo de crédito en Odoo no hay "Disponible" que mostrar.
+    final conCredito = credito['activo'] != false;
     final textoDisponible = credito['a_credito'] == true
         ? (disponible is num ? moneda(disponible - ruta.pedidoEnCola(_vid)) : 'Sin límite')
         : 'Contado';
@@ -756,12 +758,13 @@ class _PantallaPedidoState extends State<PantallaPedido> {
               key: const ValueKey('saldos'),
               defaultColumnWidth: const IntrinsicColumnWidth(),
               children: [
-                TableRow(
-                  children: [
-                    const Text('Disponible:  ', style: chico),
-                    Text(textoDisponible, style: chico, textAlign: TextAlign.right),
-                  ],
-                ),
+                if (conCredito || credito['a_credito'] != true)
+                  TableRow(
+                    children: [
+                      Text(conCredito ? 'Disponible:  ' : 'Venta:  ', style: chico),
+                      Text(textoDisponible, style: chico, textAlign: TextAlign.right),
+                    ],
+                  ),
                 TableRow(
                   children: [
                     const Text('Por cobrar:  ', style: chico),
