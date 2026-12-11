@@ -368,13 +368,15 @@ void main() {
     expect(await motor.solicitarPin(), 'Aviso enviado');
     expect(await motor.desbloquear('4821'), isTrue);
     expect(() => motor.cambiarPin('12'), throwsA(isA<ApiError>()));
-    await motor.cambiarPin('9137');
+    expect(() => motor.cambiarPin('9137'), throwsA(isA<ApiError>()), reason: 'El PIN propio es de 6 números');
+    expect(() => motor.cambiarPin('123456'), throwsA(isA<ApiError>()), reason: 'Muy fácil');
+    await motor.cambiarPin('491378');
     expect(motor.pinTemporal, isFalse);
     motor.bloquearPantalla();
     expect(await motor.desbloquear('4821'), isFalse);
-    expect(await motor.desbloquear('9137'), isTrue);
+    expect(await motor.desbloquear('491378'), isTrue);
     odoo.conSenal = false;
-    await expectLater(motor.cambiarPin('2468'), throwsA(isA<ApiError>()));
+    await expectLater(motor.cambiarPin('246813'), throwsA(isA<ApiError>()));
   });
 
   test('zona horaria del celular al emparejar y en cada latido', () async {
