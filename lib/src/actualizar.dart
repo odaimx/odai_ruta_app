@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
+
 import 'package:flutter/services.dart';
 
 import 'api.dart';
@@ -22,6 +24,15 @@ Future<String> actualizarApp(Motor motor, {void Function(double? avance)? avance
     await api.descargar('apk', {'id': version['id']}, parcial,
         avance: (recibidos, total) => avance?.call(total == null || total == 0 ? null : recibidos / total));
     await parcial.rename(archivo.path);
+  }
+  // Odoo manda la huella del APK: si lo descargado no coincide (descarga dañada o alterada), no se instala.
+  final esperada = '${version['sha256'] ?? ''}'.toLowerCase();
+  if (esperada.isNotEmpty) {
+    final huella = (await sha256.bind(archivo.openRead()).first).toString();
+    if (huella != esperada) {
+      await archivo.delete();
+      throw ApiError('datos', 'La actualización no se descargó bien. Intente de nuevo con buena señal.');
+    }
   }
   return await _canal.invokeMethod<String>('instalar', {'ruta': archivo.path}) ?? 'ok';
 }

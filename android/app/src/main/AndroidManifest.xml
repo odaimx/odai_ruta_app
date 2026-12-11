@@ -11,6 +11,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
+    <!-- Seguir la jornada con la app en segundo plano (solo si la oficina lo activa; aviso fijo visible). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- La base local y el token no salen del celular: sin respaldo en la nube ni paso a otro equipo. -->
     <application
         android:label="Odai Ruta"
@@ -55,6 +59,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <service
+            android:name=".ServicioSeguimiento"
+            android:exported="false"
+            android:foregroundServiceType="location"/>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

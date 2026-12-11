@@ -59,8 +59,8 @@ class _OdaiRutaAppState extends State<OdaiRutaApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
       _enSegundoPlano = DateTime.now();
-      // El recorrido solo se graba con la app abierta.
-      widget.motor.detenerRecorrido();
+      // El recorrido solo se graba con la app abierta, salvo que la oficina active el segundo plano.
+      widget.motor.alSalirDeLaApp();
     } else if (state == AppLifecycleState.resumed) {
       // Más de 5 minutos fuera de la app: se vuelve a pedir el PIN.
       final desde = _enSegundoPlano;

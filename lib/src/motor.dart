@@ -13,6 +13,7 @@ import 'base_local.dart';
 import 'pin.dart';
 import 'ruta.dart';
 import 'ticket.dart';
+import 'ticket_local.dart';
 import 'ubicacion.dart';
 import 'version.dart';
 
@@ -39,7 +40,23 @@ const tiposDeSalida = {'pedido', 'sin_venta', 'cobro', 'anticipo', 'entrega', 'd
 /// Tipos que venden o cobran: necesitan permiso vigente para trabajar sin señal.
 const tiposDeVenta = {'pedido', 'anticipo', 'cobro', 'entrega', 'devolucion'};
 
+/// Fallas de PIN sin espera; desde aquí cada falla obliga a esperar más (ver [esperaTrasFallas]).
 const maxIntentosPin = 5;
+
+/// Fallas de PIN con las que el celular queda bloqueado hasta que el supervisor lo libere (si Odoo no dice otra).
+const pinFallasMaxPorOmision = 10;
+
+/// PIN que se adivina pronto: todos iguales o seguidos (123456, 654321).
+bool pinFacil(String pin) =>
+    RegExp(r'^(\d)\1+$').hasMatch(pin) || '0123456789'.contains(pin) || '9876543210'.contains(pin);
+
+/// Cuánto esperar antes del siguiente intento tras [fallas] PIN equivocados seguidos.
+Duration esperaTrasFallas(int fallas) {
+  if (fallas < maxIntentosPin) return Duration.zero;
+  const minutos = [1, 2, 5, 15];
+  final i = fallas - maxIntentosPin;
+  return Duration(minutes: i < minutos.length ? minutos[i] : 30);
+}
 
 /// Cuánto se tolera que el reloj del celular vaya atrás de la hora más alta que ya vio.
 const toleranciaReloj = Duration(minutes: 10);
@@ -101,8 +118,33 @@ class Motor extends ChangeNotifier {
   String get nombreEmpresa => ((sesion['empresa'] as Map?)?['nombre'] as String?) ?? '';
   DatosPin? get pin => DatosPin.desdeJson(_estado['pin']);
   bool get bloqueado => _estado['bloqueado'] == true;
-  bool get bloqueoPin => _estado['bloqueo_pin'] == true;
+  /// Fallas de PIN seguidas (solo las borra el PIN correcto, un PIN nuevo o el supervisor; no la señal).
   int get intentosPin => (_estado['intentos_pin'] as int?) ?? 0;
+
+  /// Con cuántas fallas Odoo bloquea el celular (llega en el latido).
+  int get pinFallasMax => (_estado['pin_fallas_max'] as num?)?.toInt() ?? pinFallasMaxPorOmision;
+
+  /// Llegó al máximo de fallas: ya no deja intentar; Odoo bloquea el celular y el supervisor decide.
+  bool get bloqueoPin => intentosPin >= pinFallasMax;
+
+  /// Cuánto falta para poder intentar otra vez el PIN, o null si ya se puede.
+  Duration? get esperaPin {
+    final hasta = DateTime.tryParse('${_estado['pin_espera_hasta'] ?? ''}');
+    if (hasta == null) return null;
+    final falta = hasta.difference(reloj().toUtc());
+    // Una espera más larga que la máxima es un reloj movido hacia atrás: se cuenta desde ahora.
+    if (falta > const Duration(minutes: 30)) {
+      _estado['pin_espera_hasta'] = reloj().toUtc().add(const Duration(minutes: 30)).toIso8601String();
+      return const Duration(minutes: 30);
+    }
+    return falta > Duration.zero ? falta : null;
+  }
+
+  void _pinLibre() {
+    _estado
+      ..['intentos_pin'] = 0
+      ..remove('pin_espera_hasta');
+  }
   DateTime? get trabajarHasta => leerHoraOdoo(_estado['trabajar_hasta']);
   DateTime? get ultimaSync => leerHoraOdoo(_estado['ultima_sync']);
   String get nivelLicencia => ((_estado['licencia'] as Map?)?['nivel'] as String?) ?? 'ok';
@@ -220,8 +262,8 @@ class Motor extends ChangeNotifier {
       ..['sesion'] = {'usuario': r['usuario'], 'empresa': r['empresa'], 'dispositivo_id': r['dispositivo_id']}
       ..['pin'] = r['pin']
       ..['bloqueado'] = false
-      ..['bloqueo_pin'] = false
-      ..['intentos_pin'] = 0;
+      ..['pin_fallas_max'] = r['pin_fallas_max'];
+    _pinLibre();
     noAutorizado = false;
     desbloqueado = pin == null;
     await _guardarEstado();
@@ -231,7 +273,8 @@ class Motor extends ChangeNotifier {
 
   // ---------------------------------------------------------------- PIN
 
-  /// Valida el PIN sin señal. Tras [maxIntentosPin] fallas, la app queda bloqueada hasta tener señal.
+  /// Valida el PIN sin señal. Desde [maxIntentosPin] fallas cada intento espera más; con [pinFallasMax] queda
+  /// bloqueado hasta que el supervisor lo libere (la señal ya no lo desbloquea: Odoo recibe las fallas).
   Future<bool> desbloquear(String pinCapturado) async {
     final datos = pin;
     if (datos == null) {
@@ -239,17 +282,22 @@ class Motor extends ChangeNotifier {
       notifyListeners();
       return true;
     }
-    if (bloqueoPin) return false;
+    if (bloqueoPin || esperaPin != null) return false;
     if (await verificarPin(pinCapturado, datos)) {
-      _estado['intentos_pin'] = 0;
+      _pinLibre();
       desbloqueado = true;
     } else {
       final intentos = intentosPin + 1;
       _estado['intentos_pin'] = intentos;
-      if (intentos >= maxIntentosPin) _estado['bloqueo_pin'] = true;
+      final espera = esperaTrasFallas(intentos);
+      if (espera > Duration.zero) {
+        _estado['pin_espera_hasta'] = reloj().toUtc().add(espera).toIso8601String();
+      }
     }
     await _guardarEstado();
     notifyListeners();
+    // Odoo se entera de las fallas en cuanto haya señal.
+    if (!desbloqueado) unawaited(sincronizar());
     return desbloqueado;
   }
 
@@ -258,7 +306,8 @@ class Motor extends ChangeNotifier {
 
   /// El vendedor pone su propio PIN. Se cifra en el celular; Odoo solo recibe la sal y el hash. Necesita señal.
   Future<void> cambiarPin(String nuevo) async {
-    if (!RegExp(r'^\d{4,6}$').hasMatch(nuevo)) throw ApiError('datos', 'El PIN debe tener de 4 a 6 números.');
+    if (!RegExp(r'^\d{6}$').hasMatch(nuevo)) throw ApiError('datos', 'El PIN debe tener 6 números.');
+    if (pinFacil(nuevo)) throw ApiError('datos', 'Ese PIN es muy fácil de adivinar. Elija otro.');
     if (api == null) throw ApiError('datos', 'El celular no está conectado a Odoo.');
     final iteraciones = pin?.iteraciones ?? 120000;
     final sal = nuevaSal();
@@ -269,10 +318,8 @@ class Motor extends ChangeNotifier {
     } on SinSenal {
       throw ApiError('sin_senal', 'Necesita señal para cambiar el PIN. Intente donde haya internet.');
     }
-    _estado
-      ..['pin'] = r['pin']
-      ..['intentos_pin'] = 0
-      ..['bloqueo_pin'] = false;
+    _estado['pin'] = r['pin'];
+    _pinLibre();
     desbloqueado = true;
     await _guardarEstado();
     notifyListeners();
@@ -317,6 +364,10 @@ class Motor extends ChangeNotifier {
         if (real is! int) throw ApiError('datos', 'El cliente nuevo ya no está en el celular. Sincronice.');
         datos = {...datos, 'visita_id': real};
       }
+    }
+    if (datos['sin_senal'] == true && _estado['ultimo_contacto'] is String) {
+      // Desde cuándo no hay comunicación: Odoo distingue un "sin señal" de horas de uno de pocos minutos.
+      datos = {...datos, 'sin_senal_desde': _estado['ultimo_contacto']};
     }
     final uuid = await cola!.agregar(tipo, datos);
     pendientes = await cola!.contarPendientes();
@@ -373,6 +424,7 @@ class Motor extends ChangeNotifier {
     final guardado = guardados[uuid];
     switch (op.estado) {
       case EstadoCola.pendiente:
+        if (!pdf) return ticketProvisional(op);
         throw ApiError('sin_senal',
             'El ticket sale en cuanto ${nombreTipoTicket[op.tipo]?.toLowerCase() ?? 'la operación'} suba a Odoo. '
                 'Está guardado en el celular; intente de nuevo donde haya señal.');
@@ -387,6 +439,7 @@ class Motor extends ChangeNotifier {
       guardados
         ..remove(uuid)
         ..[uuid] = t.paraGuardar();
+      await base!.escribir('ticket_ancho', t.ancho);
       while (guardados.length > _maxTicketsGuardados) {
         guardados.remove(guardados.keys.first);
       }
@@ -397,10 +450,17 @@ class Motor extends ChangeNotifier {
       rethrow;
     } on SinSenal {
       if (!pdf && guardado is Map) return Ticket.desdeJson(guardado);
+      if (!pdf) return ticketProvisional(op);
       throw ApiError('sin_senal', pdf
           ? 'Necesita señal para compartir el ticket en PDF.'
           : 'Necesita señal para sacar el ticket la primera vez. Después se puede reimprimir sin señal.');
     }
+  }
+
+  /// Ticket armado en el celular con lo capturado (sin folio), del ancho del último que mandó Odoo.
+  Future<Ticket> ticketProvisional(Operacion op) async {
+    final ancho = (await base?.leer('ticket_ancho') as num?)?.toInt() ?? 32;
+    return ticketLocal(op, await Ruta.cargar(this), empresa: nombreEmpresa, vendedor: nombreVendedor, ancho: ancho);
   }
 
   /// La impresora Bluetooth que eligió el vendedor (se guarda en el celular).
@@ -614,6 +674,14 @@ class Motor extends ChangeNotifier {
 
   String? _zona;
 
+  Future<double?> _bateria() async {
+    try {
+      return await plataforma?.bateria();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Zona horaria del celular (IANA). Odoo la usa para saber qué día es para el vendedor.
   Future<String?> zonaCelular() async => _zona ??= await plataforma?.zona();
 
@@ -634,6 +702,7 @@ class Motor extends ChangeNotifier {
     final cada = (mapa['punto_cada_s'] as num?)?.toInt() ?? 0;
     if (id == null || cada <= 0 || !seguimiento) {
       if (_recorrido != null) detenerRecorrido();
+      await _segundoPlano(false);
       return;
     }
     iniciarRecorrido(
@@ -641,6 +710,21 @@ class Motor extends ChangeNotifier {
       cada: Duration(seconds: cada),
       metros: (mapa['punto_metros'] as num?)?.toInt() ?? 100,
     );
+    await _segundoPlano(mapa['segundo_plano'] == true);
+  }
+
+  /// La oficina activó seguir la jornada con la app en segundo plano y Android lo permitió (aviso fijo prendido).
+  /// Entonces salir de la app no detiene el recorrido ni la posición en vivo.
+  bool segundoPlano = false;
+
+  Future<void> _segundoPlano(bool prender) async {
+    if (prender == segundoPlano || plataforma == null) return;
+    segundoPlano = await plataforma!.seguimientoEnSegundoPlano(prender) && prender;
+  }
+
+  /// Al salir de la app: sin segundo plano, el recorrido se detiene (se reanuda al volver).
+  void alSalirDeLaApp() {
+    if (!segundoPlano) detenerRecorrido();
   }
 
   Future<Object?> dato(String clave) async => base?.leer(clave);
@@ -723,6 +807,7 @@ class Motor extends ChangeNotifier {
     _vigia?.cancel();
     _recorrido?.cancel();
     _enVivo?.cancel();
+    if (segundoPlano) unawaited(plataforma?.seguimientoEnSegundoPlano(false));
     super.dispose();
   }
 
@@ -748,6 +833,7 @@ class Motor extends ChangeNotifier {
     try {
       final comandos = await _latido();
       if (soloLatido && comandos.isEmpty && !completo && await cola!.contarPendientes() == 0) return;
+      await _limpiarCola();
       var resincronizar = completo;
       var borrar = false;
       for (final c in comandos) {
@@ -800,15 +886,17 @@ class Motor extends ChangeNotifier {
       'cola_pendiente': await cola!.contarPendientes(),
       'ultima_sync': _estado['ultima_sync'],
       'comandos_hechos': hechos,
+      'pin_fallas': intentosPin,
+      'bateria': ?await _bateria(),
       'zona': ?zona,
       'posicion': ?posicion,
     });
     noAutorizado = false;
     _ultimaConexion = reloj();
-    // Con señal y el servidor de acuerdo, el bloqueo por PIN equivocado se levanta.
+    _estado['ultimo_contacto'] = reloj().toUtc().toIso8601String();
+    // La señal ya no borra las fallas de PIN: Odoo las recibe y, al máximo, bloquea el celular.
+    if (r['pin_fallas_max'] is num) _estado['pin_fallas_max'] = r['pin_fallas_max'];
     _estado
-      ..['bloqueo_pin'] = false
-      ..['intentos_pin'] = 0
       ..['comandos_hechos'] = <int>[]
       ..['licencia'] = r['licencia']
       ..['version_minima'] = r['version_minima'] ?? '1.0.0'
@@ -818,6 +906,8 @@ class Motor extends ChangeNotifier {
     posicionCada = (r['posicion_cada_s'] as num?)?.toInt() ?? 0;
     if (posicionCada <= 0) detenerEnVivo();
     if (r.containsKey('pin')) {
+      // PIN temporal nuevo del supervisor: se puede volver a intentar.
+      if ((r['pin'] as Map?)?['hash'] != (_estado['pin'] as Map?)?['hash']) _pinLibre();
       _estado['pin'] = r['pin'];
       if (r['pin'] == null || r['pin'] == false) desbloqueado = true;
     }
@@ -834,11 +924,20 @@ class Motor extends ChangeNotifier {
           _estado['bloqueado'] = true;
         case 'desbloquear':
           _estado['bloqueado'] = false;
+          _pinLibre();
       }
       if (c['id'] is int && c['tipo'] != 'borrar') nuevosHechos.add(c['id'] as int);
     }
     _estado['comandos_hechos'] = nuevosHechos;
     return comandos;
+  }
+
+  /// Una vez al día borra del celular lo que Odoo ya recibió hace más de 15 días (con su ticket guardado).
+  Future<void> _limpiarCola() async {
+    final hoy = reloj().toIso8601String().substring(0, 10);
+    if (_estado['limpieza'] == hoy) return;
+    _estado['limpieza'] = hoy;
+    await cola!.limpiar();
   }
 
   Future<void> _subir() async {

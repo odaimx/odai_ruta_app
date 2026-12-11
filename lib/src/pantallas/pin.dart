@@ -34,16 +34,23 @@ class _PantallaPinState extends State<PantallaPin> {
       setState(() {
         _validando = false;
         _pin = '';
-        if (!ok) {
-          final quedan = maxIntentosPin - widget.motor.intentosPin;
-          _mensaje = widget.motor.bloqueoPin
-              ? null
-              : 'PIN incorrecto. ${quedan == 1 ? 'Queda 1 intento' : 'Quedan $quedan intentos'}.';
-        }
+        if (!ok) _mensaje = _textoFalla();
       });
       return;
     }
     if (_pin.length < 6) setState(() => _pin += tecla);
+  }
+
+  String? _textoFalla() {
+    final m = widget.motor;
+    if (m.bloqueoPin) return null;
+    final espera = m.esperaPin;
+    if (espera != null) {
+      final minutos = (espera.inSeconds / 60).ceil();
+      return 'PIN incorrecto. Espere ${minutos <= 1 ? '1 minuto' : '$minutos minutos'} para intentar de nuevo.';
+    }
+    final quedan = maxIntentosPin - m.intentosPin;
+    return 'PIN incorrecto. ${quedan == 1 ? 'Queda 1 intento' : 'Quedan $quedan intentos'} antes de tener que esperar.';
   }
 
   Future<void> _solicitar() async {
@@ -222,8 +229,8 @@ class _PantallaPinState extends State<PantallaPin> {
                     const SizedBox(height: 12),
                     const Padding(
                       padding: EdgeInsets.symmetric(horizontal: 24),
-                      child: Text('Demasiados intentos. Conéctese a internet para desbloquear, o pida al supervisor '
-                          'que le cambie el PIN.', textAlign: TextAlign.center),
+                      child: Text('Demasiados intentos. El celular quedó bloqueado: pida a su supervisor que lo '
+                          'desbloquee o que le dé un PIN temporal. Luego toque Conectar.', textAlign: TextAlign.center),
                     ),
                     const SizedBox(height: 12),
                     FilledButton.icon(
@@ -309,15 +316,15 @@ class _PantallaNuevoPinState extends State<PantallaNuevoPin> {
 
   Future<void> _guardar() async {
     final pin = _pin.text.trim();
-    if (!RegExp(r'^\d{4,6}$').hasMatch(pin)) {
-      setState(() => _error = 'El PIN debe tener de 4 a 6 números.');
+    if (!RegExp(r'^\d{6}$').hasMatch(pin)) {
+      setState(() => _error = 'El PIN debe tener 6 números.');
       return;
     }
     if (pin != _otraVez.text.trim()) {
       setState(() => _error = 'Los dos PIN no son iguales.');
       return;
     }
-    if (RegExp(r'^(\d)\1+$').hasMatch(pin) || '0123456789'.contains(pin) || '9876543210'.contains(pin)) {
+    if (pinFacil(pin)) {
       setState(() => _error = 'Ese PIN es muy fácil de adivinar. Elija otro.');
       return;
     }
@@ -358,7 +365,7 @@ class _PantallaNuevoPinState extends State<PantallaNuevoPin> {
             obscureText: true,
             maxLength: 6,
             keyboardType: TextInputType.number,
-            decoration: campo('PIN nuevo (4 a 6 números)'),
+            decoration: campo('PIN nuevo (6 números)'),
           ),
           TextField(
             controller: _otraVez,
