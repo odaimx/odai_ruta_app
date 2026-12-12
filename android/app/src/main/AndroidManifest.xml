@@ -17,7 +17,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- La base local y el token no salen del celular: sin respaldo en la nube ni paso a otro equipo. -->
     <application
-        android:label="Odai Ruta"
+        android:label="Venta en Ruta"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:usesCleartextTraffic="false"

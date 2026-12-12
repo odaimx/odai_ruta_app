@@ -55,10 +55,10 @@ class DatosQr {
       json = jsonDecode(texto);
     } on FormatException {
       json = delMensaje(texto);
-      if (json == null) throw ApiError('datos', 'Ese código QR no es de Odai Ruta.');
+      if (json == null) throw ApiError('datos', 'Ese código QR no es de Venta en Ruta.');
     }
     if (json is! Map || json['url'] is! String || json['codigo'] is! String) {
-      throw ApiError('datos', 'Ese código QR no es de Odai Ruta.');
+      throw ApiError('datos', 'Ese código QR no es de Venta en Ruta.');
     }
     var url = (json['url'] as String).trim().replaceAll(RegExp(r'/+$'), '');
     // Detrás de un proxy, Odoo a veces anota su dirección con http://. Fuera de desarrollo la app siempre
@@ -133,7 +133,7 @@ class Api {
             respuesta.statusCode);
       }
       if (respuesta.statusCode == 404) {
-        throw ApiError('servidor', 'El servidor no tiene instalado Odai Ruta Móvil.', 404);
+        throw ApiError('servidor', 'El servidor no tiene instalado el módulo de Venta en Ruta para celular.', 404);
       }
       if (respuesta.statusCode >= 500 || respuesta.statusCode == 429) {
         // Proxy caído, mantenimiento: se reintenta como si no hubiera señal.

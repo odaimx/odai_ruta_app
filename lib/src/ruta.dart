@@ -97,6 +97,7 @@ class Ruta {
     this.motivos,
     this._pendientes,
     this._altasHechas,
+    this._existencias,
   );
 
   final List<Map> jornadas;
@@ -110,6 +111,9 @@ class Ruta {
 
   /// Id provisional de un cliente nuevo que Odoo ya creó → lo que respondió (`visita_id` y `visita`).
   final Map<int, Map> _altasHechas;
+
+  /// Existencia en el almacén de la ruta, por jornada: `{"jornada": {"producto": cantidad}}`.
+  final Map _existencias;
 
   static Future<Ruta> cargar(Motor motor) async {
     List<Map> lista(Object? v) => ((v as List?) ?? const []).whereType<Map>().toList();
@@ -129,7 +133,38 @@ class Ruta {
         for (final a in hechas)
           if (a.resultado?['visita_id'] is int) idProvisional(a.uuid): {...a.resultado!, 'jornada_id': a.datos['jornada_id']},
       },
+      mapa(await motor.dato('existencias')),
     );
+  }
+
+  /// Existencia del producto en el almacén asignado a la ruta, en su unidad (de un kit: cuántos se arman). Ya
+  /// descuenta lo vendido en esta jornada que aún espera subir. Null si no se lleva existencia (servicios) o no
+  /// hay dato.
+  double? existencia(int jornadaId, Map producto) {
+    final porJornada = _existencias['$jornadaId'];
+    final valor = porJornada is Map ? porJornada['${producto['id']}'] : null;
+    if (valor is! num) return null;
+    final visitas = {
+      for (final v in ((jornada(jornadaId)?['visitas'] as List?) ?? const []).whereType<Map>()) v['id'],
+    };
+    var vendido = 0.0;
+    for (final o in _pendientes) {
+      if (o.tipo != 'pedido' || !visitas.contains(o.datos['visita_id'])) continue;
+      for (final l in ((o.datos['lineas'] as List?) ?? const []).whereType<Map>()) {
+        if (l['product_id'] != producto['id']) continue;
+        vendido += _num(l['cantidad']) * factorUnidad(producto, l['uom_id'] as int?);
+      }
+    }
+    return valor.toDouble() - vendido;
+  }
+
+  /// Cuántas unidades del producto trae su embalaje (1 en su propia unidad).
+  static double factorUnidad(Map producto, int? uomId) {
+    if (uomId == null) return 1;
+    for (final u in ((producto['uoms'] as List?) ?? const []).whereType<Map>()) {
+      if (u['id'] == uomId) return _num(u['factor']);
+    }
+    return 1;
   }
 
   Map? jornada(int id) {

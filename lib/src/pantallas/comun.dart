@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-import '../actualizar.dart';
 import '../api.dart';
+import '../marca.dart';
 import '../motor.dart';
 import '../tema.dart';
 import '../version.dart';
@@ -102,8 +102,8 @@ class Miniatura extends StatelessWidget {
   }
 }
 
-/// Cabecera morada de todas las pantallas: el nombre grande en blanco. El logo de ODAI a la derecha solo va en el
-/// inicio (``logo``); en las demás pantallas el espacio queda para el título.
+/// Cabecera morada de todas las pantallas: el nombre grande en blanco. El logo de la empresa a la derecha solo va en
+/// el inicio (``logo``); en las demás pantallas el espacio queda para el título.
 class CabeceraOdai extends StatelessWidget implements PreferredSizeWidget {
   const CabeceraOdai({super.key, required this.titulo, this.subtitulo, this.derecha, this.logo = false});
 
@@ -137,9 +137,45 @@ class CabeceraOdai extends StatelessWidget implements PreferredSizeWidget {
         if (derecha != null || logo)
           Padding(
             padding: const EdgeInsets.only(right: 14),
-            child: derecha ?? Image.asset('assets/logo_blanco.png', height: 20, fit: BoxFit.contain),
+            child: derecha ?? const LogoEmpresa(alto: 26, claro: true),
           ),
       ],
+    );
+  }
+}
+
+/// Logo de la empresa del Odoo del vendedor. Sin logo (o antes de emparejar), un ícono genérico.
+class LogoEmpresa extends StatelessWidget {
+  const LogoEmpresa({super.key, this.alto = 28, this.claro = false});
+
+  final double alto;
+
+  /// Sobre la cabecera morada: el logo va en un recuadro blanco y el ícono genérico en blanco.
+  final bool claro;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Marca>(
+      valueListenable: marcaEmpresa,
+      builder: (context, marca, _) {
+        final generico = Icon(Icons.storefront, size: alto, color: claro ? Colors.white : moradoOdai);
+        final logo = marca.logo;
+        if (logo == null) return generico;
+        final imagen = Image.memory(
+          logo,
+          height: alto,
+          fit: BoxFit.contain,
+          gaplessPlayback: true,
+          errorBuilder: (context, error, stack) => generico,
+        );
+        if (!claro) return imagen;
+        return Container(
+          constraints: const BoxConstraints(maxWidth: 120),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
+          child: imagen,
+        );
+      },
     );
   }
 }
@@ -316,7 +352,7 @@ class _EscanerState extends State<Escaner> {
 Future<String?> escanear(BuildContext context, {String titulo = 'Escanear código'}) =>
     Navigator.push<String>(context, MaterialPageRoute(builder: (_) => Escaner(titulo: titulo)));
 
-/// Pie de pantalla con los datos de propiedad de ODAI y la versión instalada.
+/// Pie de pantalla con los derechos de la empresa del Odoo y la versión instalada.
 class PieOdai extends StatelessWidget {
   const PieOdai({super.key});
 
@@ -331,18 +367,16 @@ class PieOdai extends StatelessWidget {
           const Divider(height: 2, thickness: 2, color: moradoCabecera),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              const Text('Derechos reservados © ODAI | ', style: estilo),
-              InkWell(
-                onTap: () => abrirEnNavegador('https://www.odai.lat'),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 4),
-                  child: Text('www.odai.lat',
-                      style: TextStyle(fontSize: 13, color: Color(0xFF1A3FD1), decoration: TextDecoration.underline)),
-                ),
+            child: ValueListenableBuilder<Marca>(
+              valueListenable: marcaEmpresa,
+              builder: (context, marca, _) => Text(
+                marca.nombre.isEmpty
+                    ? 'V. $appVersion'
+                    : 'Derechos reservados © ${marca.nombre} | V. $appVersion',
+                textAlign: TextAlign.center,
+                style: estilo,
               ),
-              const Text(' | V. $appVersion', style: estilo),
-            ]),
+            ),
           ),
         ]),
       ),

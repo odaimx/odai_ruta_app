@@ -134,14 +134,14 @@ class _PantallaEmparejarState extends State<PantallaEmparejar> {
   Widget build(BuildContext context) {
     final tema = Theme.of(context);
     return Scaffold(
-      appBar: const CabeceraOdai(titulo: 'Odai Ruta'),
+      appBar: const CabeceraOdai(titulo: 'Venta en Ruta'),
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(child: Image.asset('assets/logo.png', height: 48)),
+              const Center(child: LogoEmpresa(alto: 48)),
               const SizedBox(height: 16),
               Text('Conectar este celular', style: tema.textTheme.headlineSmall),
               const SizedBox(height: 8),

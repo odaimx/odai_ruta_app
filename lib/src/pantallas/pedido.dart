@@ -212,6 +212,76 @@ class _PantallaPedidoState extends State<PantallaPedido> {
   static int? _armables(Map producto) =>
       ((producto['kit'] as List?) ?? const []).isEmpty ? null : (producto['existencia'] as num?)?.floor();
 
+  /// Lo que se muestra de un kit: cuántos se arman con lo que hay en el almacén de la ruta (ya descontado lo
+  /// vendido sin subir). Null si no es kit o no se sabe.
+  static int? _alcanza(Map producto, double? existencia) =>
+      ((producto['kit'] as List?) ?? const []).isEmpty ? null : existencia?.floor() ?? _armables(producto);
+
+  static String _textoExistencia(double existencia, Map producto) =>
+      'Existencia: ${_textoCantidad(existencia)} ${producto['uom'] ?? ''}'.trim();
+
+  /// Al tocar el producto: referencia, existencia (o cuántos kits alcanzan y sus componentes), descripción corta y
+  /// notas internas. Todo viene en lo que se bajó: funciona sin señal.
+  void _detalle(Ruta ruta, Map p) {
+    final existencia = ruta.existencia(widget.jornadaId, p);
+    final alcanza = _alcanza(p, existencia);
+    final kit = ((p['kit'] as List?) ?? const []).whereType<Map>().toList();
+    final codigo = '${p['code'] ?? ''}'.trim();
+    final descripcion = '${p['descripcion'] ?? ''}'.trim();
+    final nota = '${p['nota'] ?? ''}'.trim();
+    final tema = Theme.of(context);
+    const rojo = TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: rojoOdai);
+    const normal = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF222222));
+    Widget seccion(String titulo) => Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 4),
+      child: Text(titulo, style: tema.textTheme.titleSmall?.copyWith(color: moradoOscuro, fontWeight: FontWeight.w700)),
+    );
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+          child: SingleChildScrollView(
+            key: ValueKey('detalle_${p['id']}'),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${p['name']}', style: tema.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                if (codigo.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Referencia: $codigo', style: const TextStyle(fontSize: 16)),
+                  ),
+                const SizedBox(height: 8),
+                if (alcanza != null)
+                  Text(alcanza <= 0 ? 'Sin existencia para armarlo' : 'Alcanza para $alcanza',
+                      style: alcanza <= 0 ? rojo : normal)
+                else if (existencia != null)
+                  Text(_textoExistencia(existencia, p), style: existencia <= 0 ? rojo : normal),
+                if (kit.isNotEmpty) ...[
+                  seccion('Componentes'),
+                  for (final k in kit)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text(
+                        '${_textoCantidad((k['cantidad'] as num?)?.toDouble() ?? 0)} ${k['uom'] ?? ''} · ${k['name']}',
+                        style: const TextStyle(fontSize: 15),
+                      ),
+                    ),
+                ],
+                if (descripcion.isNotEmpty) ...[seccion('Descripción'), Text(descripcion, style: const TextStyle(fontSize: 15))],
+                if (nota.isNotEmpty) ...[seccion('Notas internas'), Text(nota, style: const TextStyle(fontSize: 15))],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _poner(Map producto, int? uomId, double cantidad) {
     final armables = _armables(producto);
     if (armables != null && cantidad > 0) {
@@ -420,6 +490,8 @@ class _PantallaPedidoState extends State<PantallaPedido> {
     final cantidad = _cantidad(p, uomId);
     final kit = ((p['kit'] as List?) ?? const []).whereType<Map>().toList();
     final armables = _armables(p);
+    final existencia = ruta.existencia(widget.jornadaId, p);
+    final alcanza = _alcanza(p, existencia);
     final enCarrito = _lineas.where((l) => l.productId == p['id']).fold(0.0, (s, l) => s + l.cantidad);
     final mostrarFoto =
         ruta.config(widget.jornadaId)['imagenes'] == true ||
@@ -465,15 +537,23 @@ class _PantallaPedidoState extends State<PantallaPedido> {
             Padding(
               padding: const EdgeInsets.only(right: 10),
               // Las variantes sin foto propia usan la del producto (se baja una sola vez).
-              child: Miniatura(motor: widget.motor, productoId: (p['imagen_id'] as int?) ?? p['id'] as int, lado: 50),
+              child: GestureDetector(
+                onTap: () => _detalle(ruta, p),
+                child: Miniatura(motor: widget.motor, productoId: (p['imagen_id'] as int?) ?? p['id'] as int, lado: 50),
+              ),
             ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  (titulo ?? '${p['name']}').toUpperCase(),
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF222222)),
+                // Al tocar el nombre se abre el detalle (referencia, existencia, componentes, notas).
+                InkWell(
+                  key: ValueKey('nombre_${p['id']}'),
+                  onTap: () => _detalle(ruta, p),
+                  child: Text(
+                    (titulo ?? '${p['name']}').toUpperCase(),
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF222222)),
+                  ),
                 ),
                 // El precio abajo del nombre; luego los atributos.
                 Text(
@@ -486,14 +566,24 @@ class _PantallaPedidoState extends State<PantallaPedido> {
                     'KIT: ${kit.map((k) => '${_numero(k['cantidad'])} ${k['name']}').join(', ')}',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: const Color(0xFF333333)),
                   ),
-                if (armables != null)
+                if (alcanza != null)
                   Text(
-                    armables <= 0 ? 'Sin existencia para armarlo' : 'Alcanza para $armables',
+                    alcanza <= 0 ? 'Sin existencia para armarlo' : 'Alcanza para $alcanza',
                     key: ValueKey('armables_${p['id']}'),
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: armables <= 0 ? rojoOdai : const Color(0xFF333333),
+                      color: alcanza <= 0 ? rojoOdai : const Color(0xFF333333),
+                    ),
+                  )
+                else if (existencia != null)
+                  Text(
+                    _textoExistencia(existencia, p),
+                    key: ValueKey('existencia_${p['id']}'),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: existencia <= 0 ? rojoOdai : const Color(0xFF333333),
                     ),
                   ),
                 if (uoms.isNotEmpty)
