@@ -202,7 +202,7 @@ class _PantallaPinState extends State<PantallaPin> {
     final tema = Theme.of(context);
     return Scaffold(
       appBar: CabeceraOdai(
-        titulo: motor.nombreVendedor.isEmpty ? 'Odai Ruta' : motor.nombreVendedor,
+        titulo: motor.nombreVendedor.isEmpty ? 'Venta en Ruta' : motor.nombreVendedor,
         subtitulo: motor.nombreEmpresa,
         derecha: IndicadorSenal(motor: motor, claro: true),
       ),
@@ -215,7 +215,7 @@ class _PantallaPinState extends State<PantallaPin> {
               child: Column(
                 children: [
                   const SizedBox(height: 12),
-                  Image.asset('assets/logo.png', height: 40),
+                  const LogoEmpresa(alto: 40),
                   const SizedBox(height: 4),
                   Text('VENTA EN RUTA',
                       style: tema.textTheme.headlineSmall

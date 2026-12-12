@@ -71,7 +71,7 @@ class ServicioSeguimiento : Service() {
         val aviso: Notification = NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Jornada en ruta")
-            .setContentText("Odai Ruta comparte su ubicación con la oficina hasta cerrar la jornada.")
+            .setContentText("Venta en Ruta comparte su ubicación con la oficina hasta cerrar la jornada.")
             .setOngoing(true)
             .setContentIntent(abrir)
             .setPriority(NotificationCompat.PRIORITY_LOW)

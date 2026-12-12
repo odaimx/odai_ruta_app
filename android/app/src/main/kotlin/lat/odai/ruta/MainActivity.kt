@@ -49,7 +49,7 @@ class MainActivity : FlutterActivity() {
                     if (direccion == null || bytes == null) {
                         resultado.error("datos", "Falta la impresora o el ticket", null)
                     } else if (faltaPermisoBluetooth()) {
-                        resultado.error("permiso", "Permita a Odai Ruta usar el Bluetooth (dispositivos cercanos) y vuelva a elegir la impresora.", null)
+                        resultado.error("permiso", "Permita a Venta en Ruta usar el Bluetooth (dispositivos cercanos) y vuelva a elegir la impresora.", null)
                     } else {
                         imprimir(direccion, bytes, resultado)
                     }
@@ -142,7 +142,7 @@ class MainActivity : FlutterActivity() {
         if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             impresoras(resultado)
         } else {
-            resultado.error("permiso", "Sin permiso de Bluetooth no se puede imprimir. Permítalo en Ajustes › Apps › Odai Ruta › Permisos (dispositivos cercanos).", null)
+            resultado.error("permiso", "Sin permiso de Bluetooth no se puede imprimir. Permítalo en Ajustes › Apps › Venta en Ruta › Permisos (dispositivos cercanos).", null)
         }
     }
 
@@ -160,7 +160,7 @@ class MainActivity : FlutterActivity() {
             val lista = bt.bondedDevices.map { mapOf("nombre" to (it.name ?: it.address), "direccion" to it.address) }
             resultado.success(lista.sortedBy { (it["nombre"] ?: "").lowercase() })
         } catch (e: SecurityException) {
-            resultado.error("permiso", "Permita a Odai Ruta usar el Bluetooth (dispositivos cercanos).", null)
+            resultado.error("permiso", "Permita a Venta en Ruta usar el Bluetooth (dispositivos cercanos).", null)
         }
     }
 
@@ -195,7 +195,7 @@ class MainActivity : FlutterActivity() {
                 Thread.sleep(300L + bytes.size / 8)
                 runOnUiThread { resultado.success("ok") }
             } catch (e: SecurityException) {
-                runOnUiThread { resultado.error("permiso", "Permita a Odai Ruta usar el Bluetooth (dispositivos cercanos).", null) }
+                runOnUiThread { resultado.error("permiso", "Permita a Venta en Ruta usar el Bluetooth (dispositivos cercanos).", null) }
             } catch (e: Exception) {
                 runOnUiThread { resultado.error("impresora", "No se pudo imprimir. Revise que la impresora esté prendida, con papel y cerca del celular.", null) }
             } finally {

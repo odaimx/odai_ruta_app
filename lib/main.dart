@@ -75,7 +75,7 @@ class _OdaiRutaAppState extends State<OdaiRutaApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Odai Ruta',
+      title: 'Venta en Ruta',
       debugShowCheckedModeBanner: false,
       // Siempre en claro, como la pantalla del vendedor en Odoo: en modo oscuro las letras se veían tenues.
       theme: temaOdai(Brightness.light),

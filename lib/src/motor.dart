@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import 'almacen.dart';
 import 'api.dart';
 import 'base_local.dart';
+import 'marca.dart';
 import 'pin.dart';
 import 'ruta.dart';
 import 'ticket.dart';
@@ -31,6 +32,8 @@ const partesBajada = [
   'motivos',
   'rutas',
   'frases',
+  'existencias',
+  'logo',
   'marcas',
 ];
 
@@ -215,6 +218,12 @@ class Motor extends ChangeNotifier {
     cola = Cola(base!, reloj: reloj);
     _estado = ((await base!.leer(_claveEstado)) as Map?)?.cast<String, Object?>() ?? {};
     pendientes = await cola!.contarPendientes();
+    await _actualizarMarca();
+  }
+
+  /// Nombre y logo de la empresa del Odoo para la cabecera y el pie.
+  Future<void> _actualizarMarca() async {
+    marcaEmpresa.value = Marca(nombre: nombreEmpresa, logo: logoDesdeBase64(await base?.leer('logo')));
   }
 
   Future<void> _guardarEstado() async {
@@ -267,6 +276,7 @@ class Motor extends ChangeNotifier {
     noAutorizado = false;
     desbloqueado = pin == null;
     await _guardarEstado();
+    await _actualizarMarca();
     notifyListeners();
     unawaited(sincronizar());
   }
@@ -960,7 +970,12 @@ class Motor extends ChangeNotifier {
         : Map<String, Object?>.from(((await base!.leer('marcas')) as Map?)?.cast<String, Object?>() ?? {});
     // Una marca sin su dato guardado (por ejemplo, la versión anterior de la app recibió las frases pero no las
     // guardaba) haría que Odoo no las vuelva a mandar: se pide de nuevo esa parte.
-    for (final (marca, parte) in const [('catalogo', 'catalogo'), ('precios', 'listas'), ('frases', 'frases')]) {
+    for (final (marca, parte) in const [
+      ('catalogo', 'catalogo'),
+      ('precios', 'listas'),
+      ('frases', 'frases'),
+      ('logo', 'logo'),
+    ]) {
       if (marcas.containsKey(marca) && await base!.leer(parte) == null) marcas.remove(marca);
     }
     final r = await api!.bajar(marcas);
@@ -974,6 +989,7 @@ class Motor extends ChangeNotifier {
       _estado['pin'] = s['pin'];
     }
     await base!.escribirVarios(guardar);
+    await _actualizarMarca();
   }
 
   // ---------------------------------------------------------------- imágenes
@@ -1057,5 +1073,6 @@ class Motor extends ChangeNotifier {
     _estado = {};
     desbloqueado = false;
     pendientes = 0;
+    marcaEmpresa.value = const Marca();
   }
 }
