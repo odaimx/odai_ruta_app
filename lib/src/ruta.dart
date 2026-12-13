@@ -112,7 +112,7 @@ class Ruta {
   /// Id provisional de un cliente nuevo que Odoo ya creó → lo que respondió (`visita_id` y `visita`).
   final Map<int, Map> _altasHechas;
 
-  /// Existencia en el almacén de la ruta, por jornada: `{"jornada": {"producto": cantidad}}`.
+  /// Existencia en el almacén del que salen los pedidos, por jornada: `{"jornada": {"producto": cantidad}}`.
   final Map _existencias;
 
   static Future<Ruta> cargar(Motor motor) async {
@@ -137,7 +137,8 @@ class Ruta {
     );
   }
 
-  /// Existencia del producto en el almacén asignado a la ruta, en su unidad (de un kit: cuántos se arman). Ya
+  /// Existencia del producto en el almacén del que sale el pedido (el de la ruta, o el a bordo si la ruta vende
+  /// a bordo), en su unidad (de un kit: cuántos se arman). Ya
   /// descuenta lo vendido en esta jornada que aún espera subir. Null si no se lleva existencia (servicios) o no
   /// hay dato.
   double? existencia(int jornadaId, Map producto) {

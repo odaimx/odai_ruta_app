@@ -283,7 +283,8 @@ class _PantallaPedidoState extends State<PantallaPedido> {
   }
 
   void _poner(Map producto, int? uomId, double cantidad) {
-    final armables = _armables(producto);
+    // El mismo número que se muestra: lo del almacén al día, menos lo vendido que aún no sube.
+    final armables = _alcanza(producto, _ruta?.existencia(widget.jornadaId, producto));
     if (armables != null && cantidad > 0) {
       // Lo de este kit en otras unidades también cuenta.
       final otras = _lineas
@@ -489,7 +490,6 @@ class _PantallaPedidoState extends State<PantallaPedido> {
     final unidad = uomId == null ? '${p['uom']}' : '${uoms.firstWhere((u) => u['id'] == uomId)['name']}';
     final cantidad = _cantidad(p, uomId);
     final kit = ((p['kit'] as List?) ?? const []).whereType<Map>().toList();
-    final armables = _armables(p);
     final existencia = ruta.existencia(widget.jornadaId, p);
     final alcanza = _alcanza(p, existencia);
     final enCarrito = _lineas.where((l) => l.productId == p['id']).fold(0.0, (s, l) => s + l.cantidad);
@@ -620,7 +620,7 @@ class _PantallaPedidoState extends State<PantallaPedido> {
               child: OutlinedButton(
                 key: ValueKey('agregar_${p['id']}'),
                 // Kit incompleto: no se puede vender.
-                onPressed: armables != null && armables <= 0 ? null : () => _poner(p, uomId, 1),
+                onPressed: alcanza != null && alcanza <= 0 ? null : () => _poner(p, uomId, 1),
                 style: OutlinedButton.styleFrom(backgroundColor: lavanda, padding: EdgeInsets.zero),
                 child: const Icon(Icons.add, size: 36, color: Color(0xFF111111)),
               ),
