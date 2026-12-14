@@ -72,6 +72,7 @@ Cada versión nueva se publica sola en **Releases** (https://github.com/odaimx/o
 
 | Versión | Fecha | Notas |
 |---|---|---|
+| 1.0.34 | 2026-12-14 | La API del servidor pasa a `/od_ruta_movil/v1` (los módulos de Odoo se llaman `od_`). Requiere Venta en ruta 20.0.1.22.0 con los módulos `od_`; no funciona con servidores que aún tengan los `odai_`. |
 | 1.0.33 | 2026-12-12 | La existencia que se muestra y el tope de kits al pedir son el mismo número: el del almacén del que sale el pedido (el de la ruta; si vende a bordo, el a bordo), menos lo vendido sin subir. Requiere Venta en ruta 20.0.1.19.1. |
 | 1.0.32 | 2026-12-11 | Sin marca propia: el logo de la cabecera y del PIN es el de la empresa de Odoo (ícono genérico si no tiene o antes de emparejar), el pie dice "Derechos reservados © <empresa>" y la app se llama "Venta en Ruta" (ícono de camión). Pedido: cada producto muestra su existencia en el almacén de la ruta (ya descontado lo vendido sin subir) y el kit sigue con "Alcanza para"; al tocar el nombre o la foto se ve la referencia, la existencia, los componentes del kit, la descripción corta y las notas internas. Requiere Venta en ruta 20.0.1.19.0. |
 | 1.0.31 | 2026-12-10 | Si Odoo no tiene el módulo de crédito (manda `credito.activo: false`), la ficha y el pedido no muestran nada de crédito: sin "Disponible", "Sin límite" ni motivos; el cliente nuevo de ruta sigue "Solo de contado". |
