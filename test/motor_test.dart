@@ -13,7 +13,7 @@ import 'package:odai_ruta/src/ticket.dart';
 import 'package:odai_ruta/src/ubicacion.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Un Odoo de mentira con las mismas respuestas que odai_ruta_movil.
+/// Un Odoo de mentira con las mismas respuestas que od_ruta_movil.
 class OdooFalso {
   bool conSenal = true;
   String estado = 'activo';

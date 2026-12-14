@@ -34,7 +34,7 @@ class _PantallaDatosClienteState extends State<PantallaDatosCliente> {
     ('cp', 'Código postal', TextInputType.number),
   ];
 
-  /// Catálogos del SAT que se eligen de una lista (vienen de Odoo si está odai_cfdi).
+  /// Catálogos del SAT que se eligen de una lista (vienen de Odoo si está od_cfdi).
   static const _catalogos = [
     ('regimen', 'Régimen fiscal'),
     ('uso', 'Uso del CFDI'),

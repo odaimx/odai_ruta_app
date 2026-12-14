@@ -1,7 +1,7 @@
 # Venta en Ruta (app Android para venta en ruta)
 
-App Flutter del vendedor para trabajar **sin internet primero** contra Odoo 20 con `odai_ruta_movil` y
-`odai_ruta_venta`. El contrato de la API está en `odai_ruta_venta/docs/api_movil.md`.
+App Flutter del vendedor para trabajar **sin internet primero** contra Odoo 20 con `od_ruta_movil` y
+`od_ruta_venta`. El contrato de la API está en `od_ruta_venta/docs/api_movil.md`.
 
 ## Qué hace esta versión (base)
 

@@ -77,7 +77,7 @@ void validarUrl(String url, {bool permitirHttp = false}) {
   }
 }
 
-/// Cliente de `POST /odai_ruta_movil/v1/<accion>`.
+/// Cliente de `POST /od_ruta_movil/v1/<accion>`.
 ///
 /// Con varias bases en el servidor, primero abre `/web/login?db=<base>` para que la cookie de sesión quede en
 /// esa base. La identidad no viene de la cookie sino del token del dispositivo.
@@ -92,7 +92,7 @@ class Api {
   final http.Client _cliente;
   String? _cookie;
 
-  static const prefijo = '/odai_ruta_movil/v1';
+  static const prefijo = '/od_ruta_movil/v1';
 
   Future<void> _elegirBase() async {
     if (db.isEmpty || _cookie != null) return;

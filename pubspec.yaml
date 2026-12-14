@@ -1,7 +1,7 @@
 name: odai_ruta
 description: "Venta en Ruta: venta en ruta sin internet para Odoo 20."
 publish_to: 'none'
-version: 1.0.33+1
+version: 1.0.34+1
 
 environment:
   sdk: ^3.13.7
