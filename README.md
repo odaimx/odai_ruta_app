@@ -68,7 +68,7 @@ En local: `flutter pub get`, `flutter test`, `flutter build apk --release`. En m
 
 ## Versiones publicadas
 
-Cada versión nueva se publica sola en **Releases** (https://github.com/odaimx/odai_ruta_app/releases) al entrar a `main`, con el APK firmado y su huella SHA-256; para publicar otra, súbale el número en `pubspec.yaml`. La 1.0.22 está en la carpeta `apk/`.
+Cada versión nueva se publica sola en **Releases** (https://github.com/odaimx/od_ruta_app/releases) al entrar a `main`, con el APK firmado y su huella SHA-256; para publicar otra, súbale el número en `pubspec.yaml`. La 1.0.22 está en la carpeta `apk/`.
 
 | Versión | Fecha | Notas |
 |---|---|---|
